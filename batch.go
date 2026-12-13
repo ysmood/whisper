@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,9 @@ type Batch struct {
 	OutDir       string           `json:"outDir"`
 
 	root string
+
+	// salt keys the digest hash, so the committed digests can't be brute-forced without it.
+	salt []byte
 }
 
 func NewBatch(configPath string) (*Batch, error) {
@@ -47,6 +51,8 @@ func NewBatch(configPath string) (*Batch, error) {
 	conf.root = filepath.Dir(configPath)
 
 	conf.OutDir = filepath.Join(conf.root, filepath.FromSlash(conf.OutDir))
+
+	conf.salt = []byte(WHISPER_SALT)
 
 	return &conf, nil
 }
@@ -231,6 +237,11 @@ func (b *Batch) Encrypt() error {
 				Public:           getPublicKeys(members),
 			}
 
+			err = b.writeEnvValues(inPath, outPath)
+			if err != nil {
+				return err
+			}
+
 			same, err := b.same(conf, inPath, outPath)
 			if err != nil {
 				return fmt.Errorf("failed to check if file %s changed: %w", inPath, err)
@@ -311,6 +322,9 @@ func (b *Batch) Decrypt(privateKeyPath string) error {
 
 func (b *Batch) same(conf whisper.Config, inPath, outPath string) (bool, error) {
 	hash := sha256.New()
+	if len(b.salt) > 0 {
+		hash = hmac.New(sha256.New, b.salt)
+	}
 
 	_, err := hash.Write([]byte{whisper.WireFormatVersion})
 	if err != nil {
@@ -347,4 +361,33 @@ func (b *Batch) same(conf whisper.Config, inPath, outPath string) (bool, error) 
 	}
 
 	return bytes.Equal(digest, previousDigest), nil
+}
+
+// writeEnvValues saves a side file next to the digest of a dotenv file, in which every value is replaced
+// by its hash, so that a diff of it shows which lines changed.
+// If the file is not a valid dotenv file, the stale side file is removed.
+func (b *Batch) writeEnvValues(inPath, outPath string) error {
+	valuesPath := outPath + WHISPER_DIGEST_EXT + WHISPER_VALUES_EXT
+
+	if isEnvFile(inPath) {
+		content, err := os.ReadFile(inPath)
+		if err != nil {
+			return fmt.Errorf("failed to read input file %s: %w", inPath, err)
+		}
+
+		if values, ok := envValuesDigest(b.salt, content); ok {
+			err = os.WriteFile(valuesPath, values, 0o644)
+			if err != nil {
+				return fmt.Errorf("failed to write values digest %s: %w", valuesPath, err)
+			}
+			return nil
+		}
+	}
+
+	err := os.Remove(valuesPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("failed to remove stale values digest %s: %w", valuesPath, err)
+	}
+
+	return nil
 }

@@ -124,6 +124,23 @@ whisper -be whisper.json
 It will encrypt the files in folder `secrets/backend` for Jack and encrypt file `secrets/db.txt` for Tom,
 they will be saved to folder `vault`.
 
+To skip unchanged files, a `.digest` file is saved next to each encrypted file.
+If your secrets are short and guessable, set the `WHISPER_SALT` env var to a secret value when encrypting,
+so the digests can't be brute-forced:
+
+```bash
+WHISPER_SALT=my-secret-salt whisper -be whisper.json
+```
+
+Each valid `.env` file, such as `test.env`, also gets a `test.env.wsp.digest.values` file.
+It mirrors the `.env` file line by line, with every value replaced by its SHA-256 hash, salted by `WHISPER_SALT` if it's set,
+so a diff of it shows which lines changed without exposing the values:
+
+```txt
+DB_PASS=80373421c47e4fa209313aad36db829fc333e6012d539dc9b6ba1e3a5d662594
+PORT=771f944f5596e94ff8fde943df147f953928293505070753834200be883ec82f
+```
+
 To decrypt in batch, run:
 
 ```bash
