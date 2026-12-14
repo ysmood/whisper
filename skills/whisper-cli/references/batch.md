@@ -81,14 +81,14 @@ For each valid dotenv file, the `.digest` file is text instead of the 32 binary 
 
 The file mirrors the input line by line, so `git diff` on it shows which lines changed without exposing the values:
 
-- `KEY=value` becomes `KEY=<hash>`. The hash is the hex SHA-256 of `KEY=value`, or the HMAC-SHA256 keyed by `WHISPER_SALT` if it is set. The key is part of the hash, so equal values under different keys have different hashes.
+- `KEY=value` becomes `KEY=<hash>`. The hash is the first 64 bits of the SHA-256 of `KEY=value`, or of the HMAC-SHA256 keyed by `WHISPER_SALT` if it is set, as 16 hex characters. The key is part of the hash, so equal values under different keys have different hashes.
 - A comment line becomes `# <hash>`, because comments often hold commented-out secrets.
 - Blank lines stay blank. The continuation lines of a multi-line quoted value become blank lines, and the whole value is hashed on its first line.
-- The last line is `# digest: <hex>`, the hex of the digest that the `.digest` file holds for other files. It changes on any change, including the ones the lines above don't show, such as a new recipient or a whitespace-only edit.
+- The last line is `# digest: <hex>`, the hex of the digest that the `.digest` file holds for other files. It is the only line that decides `[skip] not changed`. It changes on any change, including the ones the lines above don't show, such as a new recipient or a whitespace-only edit.
 
 Key names are visible in this file. Without `WHISPER_SALT` the hashes are unsalted, and dotenv values are often short enough to brute-force, such as ports, flags, and PINs. Set the salt before committing these files, or keep them out of the repo. Setting, changing, or removing the salt changes every hash.
 
-A binary `.digest` file written by v0.13.0 or older for a dotenv file is rewritten as text on the next `-be`, without re-encryption if the file is unchanged. The `.digest.values` file that v0.13.0 wrote is removed. If the input is no longer a valid dotenv file, its `.digest` file becomes binary again.
+A `.digest` file written by an older version for a dotenv file, binary in v0.13.0 and older or with 64-character hex hashes in v0.13.1, is rewritten on the next `-be`, without re-encryption if the file is unchanged. The `.digest.values` file that v0.13.0 wrote is removed. If the input is no longer a valid dotenv file, its `.digest` file becomes binary again.
 
 `-be` needs no private key.
 

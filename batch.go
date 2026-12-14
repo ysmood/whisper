@@ -359,18 +359,21 @@ func (b *Batch) same(conf whisper.Config, inPath, outPath string) (bool, error) 
 	sum := hash.Sum(nil)
 	digest := sum
 
-	if isEnv {
-		if values, ok := envValuesDigest(b.salt, content.Bytes()); ok {
-			digest = appendEnvDigest(values, sum)
-		}
-	}
-
 	digestPath := outPath + WHISPER_DIGEST_EXT
 
 	previousDigest, _ := os.ReadFile(digestPath)
 
 	// The digest of a dotenv file was binary in v0.13.0 and older, it's still valid.
-	same := bytes.Equal(digest, previousDigest) || bytes.Equal(sum, previousDigest)
+	same := bytes.Equal(sum, previousDigest)
+
+	if isEnv {
+		if values, ok := envValuesDigest(b.salt, content.Bytes()); ok {
+			// Only the digest line decides, so that a new format of the value hashes doesn't cause re-encryption.
+			line := envDigestLine(sum)
+			same = same || bytes.HasSuffix(previousDigest, line)
+			digest = appendEnvDigest(values, line)
+		}
+	}
 
 	err = os.WriteFile(digestPath, digest, 0o644)
 	if err != nil {

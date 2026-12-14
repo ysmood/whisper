@@ -95,14 +95,19 @@ func envValuesDigest(salt, content []byte) ([]byte, bool) {
 	return []byte(strings.Join(out, "\n")), true
 }
 
-// appendEnvDigest appends the digest of the whole file as the last line of the value hashes.
-// It covers what the lines above don't, such as the recipients and the whitespace.
-func appendEnvDigest(values, digest []byte) []byte {
+// envDigestLine returns the last line of the digest file of a dotenv file, it's the digest of the whole file.
+// It covers what the value hashes don't, such as the recipients and the whitespace.
+func envDigestLine(digest []byte) []byte {
+	return fmt.Appendf(nil, "# digest: %x\n", digest)
+}
+
+// appendEnvDigest appends the digest line to the value hashes.
+func appendEnvDigest(values, digestLine []byte) []byte {
 	if len(values) > 0 && !bytes.HasSuffix(values, []byte("\n")) {
 		values = append(values, '\n')
 	}
 
-	return fmt.Appendf(values, "# digest: %x\n", digest)
+	return append(values, digestLine...)
 }
 
 // envQuoteClosed reports whether the value is unquoted or its leading quote is closed.
@@ -128,13 +133,15 @@ func envQuoteClosed(value string) bool {
 	return false
 }
 
-// saltedHash returns the hex HMAC-SHA256 of the data keyed by the salt,
-// or the plain SHA-256 if there's no salt, the same as the file digest.
+// saltedHash returns the first 64 bits of the HMAC-SHA256 of the data keyed by the salt,
+// or of the plain SHA-256 if there's no salt, encoded as hex.
+// It's short to keep the digest file compact, it only shows which line changed,
+// the digest of the whole file is what decides whether the file changed.
 func saltedHash(salt []byte, data string) string {
 	h := sha256.New()
 	if len(salt) > 0 {
 		h = hmac.New(sha256.New, salt)
 	}
 	_, _ = h.Write([]byte(data))
-	return hex.EncodeToString(h.Sum(nil))
+	return hex.EncodeToString(h.Sum(nil)[:8])
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -128,6 +129,10 @@ func TestEnvValuesDigest(t *testing.T) {
 	g.Neq(a[1], b[1])
 	g.Eq(a[2], b[2])
 
+	// The hash is short.
+	g.Len(h("A=1"), 16)
+	g.Eq(digest("A=1"), "A=c048164d042e6e3b")
+
 	// The value is not leaked, the salt and the key are part of the hash.
 	g.False(strings.Contains(digest("A=secret"), "secret"))
 	other, _ := envValuesDigest([]byte("other"), []byte("A=1"))
@@ -179,11 +184,16 @@ func TestBatchEnvDigest(t *testing.T) {
 		return fmt.Sprintf("# digest: %x\n", sum(salt, content))
 	}
 
+	plain := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:8])
+	}
+
 	// Without a salt the hashes are plain SHA-256.
 	g.WriteFile(in, "A=1\n")
 	b := &Batch{}
 	g.False(same(b, conf))
-	g.Eq(g.Read(digest).String(), fmt.Sprintf("A=%x\n", sha256.Sum256([]byte("A=1")))+fileDigest("", "A=1\n"))
+	g.Eq(g.Read(digest).String(), "A="+plain("A=1")+"\n"+fileDigest("", "A=1\n"))
 	g.True(same(b, conf))
 
 	b = &Batch{salt: []byte("salt")}
@@ -202,6 +212,11 @@ func TestBatchEnvDigest(t *testing.T) {
 	// The file has no trailing newline.
 	g.WriteFile(in, "A=1")
 	g.False(same(b, conf))
+	g.Eq(g.Read(digest).String(), "A="+saltedHash(b.salt, "A=1")+"\n"+fileDigest("salt", "A=1"))
+
+	// The value hashes from v0.13.1 are migrated without re-encryption.
+	g.WriteFile(digest, fmt.Sprintf("A=%x\n", sha256.Sum256([]byte("A=1")))+fileDigest("salt", "A=1"))
+	g.True(same(b, conf))
 	g.Eq(g.Read(digest).String(), "A="+saltedHash(b.salt, "A=1")+"\n"+fileDigest("salt", "A=1"))
 
 	// The files from v0.13.0 are migrated without re-encryption.
