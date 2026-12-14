@@ -132,13 +132,15 @@ so the digests can't be brute-forced:
 WHISPER_SALT=my-secret-salt whisper -be whisper.json
 ```
 
-Each valid `.env` file, such as `test.env`, also gets a `test.env.wsp.digest.values` file.
+For a valid `.env` file, such as `test.env`, the `.digest` file is text.
 It mirrors the `.env` file line by line, with every value replaced by its SHA-256 hash, salted by `WHISPER_SALT` if it's set,
-so a diff of it shows which lines changed without exposing the values:
+so a diff of it shows which lines changed without exposing the values.
+The last line is the digest of the whole file:
 
 ```txt
-DB_PASS=80373421c47e4fa209313aad36db829fc333e6012d539dc9b6ba1e3a5d662594
-PORT=771f944f5596e94ff8fde943df147f953928293505070753834200be883ec82f
+DB_PASS=0cab3f4dfc77717fa89b05210452d9e0bd47aa1bc330ef80437e451efa1c5c14
+PORT=10257252913febcf6e865e9bd8f8ef9b95ef5a3b58725d32ca9194fd8d0a1127
+# digest: 3cc24ab64bc6e7118e86cf0e8d69c376b5400890cb9c09bbd77d322158d2ce99
 ```
 
 To decrypt in batch, run:

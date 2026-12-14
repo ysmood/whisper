@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -92,6 +93,16 @@ func envValuesDigest(salt, content []byte) ([]byte, bool) {
 	}
 
 	return []byte(strings.Join(out, "\n")), true
+}
+
+// appendEnvDigest appends the digest of the whole file as the last line of the value hashes.
+// It covers what the lines above don't, such as the recipients and the whitespace.
+func appendEnvDigest(values, digest []byte) []byte {
+	if len(values) > 0 && !bytes.HasSuffix(values, []byte("\n")) {
+		values = append(values, '\n')
+	}
+
+	return fmt.Appendf(values, "# digest: %x\n", digest)
 }
 
 // envQuoteClosed reports whether the value is unquoted or its leading quote is closed.

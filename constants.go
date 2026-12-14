@@ -21,5 +21,3 @@ const AS_AGENT_FLAG = "run-as-agent"
 const WHISPER_FILE_EXT = ".wsp"
 
 const WHISPER_DIGEST_EXT = ".digest"
-
-const WHISPER_VALUES_EXT = ".values"

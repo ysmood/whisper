@@ -237,11 +237,6 @@ func (b *Batch) Encrypt() error {
 				Public:           getPublicKeys(members),
 			}
 
-			err = b.writeEnvValues(inPath, outPath)
-			if err != nil {
-				return err
-			}
-
 			same, err := b.same(conf, inPath, outPath)
 			if err != nil {
 				return fmt.Errorf("failed to check if file %s changed: %w", inPath, err)
@@ -320,6 +315,11 @@ func (b *Batch) Decrypt(privateKeyPath string) error {
 	return nil
 }
 
+// same reports whether the input file and its recipients are the same as the last encryption,
+// and saves the digest to the .digest file for the next check.
+//
+// For a valid dotenv file the .digest file is text, it also has the hash of each value,
+// so that a diff of it shows which lines changed.
 func (b *Batch) same(conf whisper.Config, inPath, outPath string) (bool, error) {
 	hash := sha256.New()
 	if len(b.salt) > 0 {
@@ -342,52 +342,43 @@ func (b *Batch) same(conf whisper.Config, inPath, outPath string) (bool, error) 
 	}
 	defer func() { _ = inFile.Close() }()
 
-	_, err = io.Copy(hash, inFile)
+	var in io.Reader = inFile
+
+	// Only the content of a dotenv file is kept, it's small.
+	content := bytes.Buffer{}
+	isEnv := isEnvFile(inPath)
+	if isEnv {
+		in = io.TeeReader(inFile, &content)
+	}
+
+	_, err = io.Copy(hash, in)
 	if err != nil {
 		return false, fmt.Errorf("failed to hash input file %s: %w", inPath, err)
 	}
 
-	digest := hash.Sum(nil)
+	sum := hash.Sum(nil)
+	digest := sum
+
+	if isEnv {
+		if values, ok := envValuesDigest(b.salt, content.Bytes()); ok {
+			digest = appendEnvDigest(values, sum)
+		}
+	}
 
 	digestPath := outPath + WHISPER_DIGEST_EXT
 
-	defer func() {
-		_ = os.WriteFile(digestPath, digest, 0o644)
-	}()
+	previousDigest, _ := os.ReadFile(digestPath)
 
-	previousDigest, err := os.ReadFile(digestPath)
+	// The digest of a dotenv file was binary in v0.13.0 and older, it's still valid.
+	same := bytes.Equal(digest, previousDigest) || bytes.Equal(sum, previousDigest)
+
+	err = os.WriteFile(digestPath, digest, 0o644)
 	if err != nil {
-		return false, nil
+		return false, fmt.Errorf("failed to write digest %s: %w", digestPath, err)
 	}
 
-	return bytes.Equal(digest, previousDigest), nil
-}
+	// v0.13.0 saved the value hashes of a dotenv file to a separate file.
+	_ = os.Remove(digestPath + ".values")
 
-// writeEnvValues saves a side file next to the digest of a dotenv file, in which every value is replaced
-// by its hash, so that a diff of it shows which lines changed.
-// If the file is not a valid dotenv file, the stale side file is removed.
-func (b *Batch) writeEnvValues(inPath, outPath string) error {
-	valuesPath := outPath + WHISPER_DIGEST_EXT + WHISPER_VALUES_EXT
-
-	if isEnvFile(inPath) {
-		content, err := os.ReadFile(inPath)
-		if err != nil {
-			return fmt.Errorf("failed to read input file %s: %w", inPath, err)
-		}
-
-		if values, ok := envValuesDigest(b.salt, content); ok {
-			err = os.WriteFile(valuesPath, values, 0o644)
-			if err != nil {
-				return fmt.Errorf("failed to write values digest %s: %w", valuesPath, err)
-			}
-			return nil
-		}
-	}
-
-	err := os.Remove(valuesPath)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("failed to remove stale values digest %s: %w", valuesPath, err)
-	}
-
-	return nil
+	return same, nil
 }

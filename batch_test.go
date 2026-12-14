@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -145,34 +146,82 @@ func TestEnvValuesDigest(t *testing.T) {
 	g.False(isEnvFile("test.env.txt"))
 }
 
-func TestBatchEnvValues(t *testing.T) {
+func TestBatchEnvDigest(t *testing.T) {
 	g := got.T(t)
 
-	dir := filepath.FromSlash("tmp/env-values")
+	dir := filepath.FromSlash("tmp/env-digest")
 	g.E(os.RemoveAll(dir))
 
 	in := filepath.Join(dir, "test.env")
 	out := filepath.Join(dir, "test.env.wsp")
-	values := out + ".digest.values"
+	digest := out + ".digest"
+
+	conf := whisper.Config{}
+
+	same := func(b *Batch, conf whisper.Config) bool {
+		same, err := b.same(conf, in, out)
+		g.E(err)
+		return same
+	}
+
+	sum := func(salt, content string) []byte {
+		h := sha256.New()
+		if salt != "" {
+			h = hmac.New(sha256.New, []byte(salt))
+		}
+		_, _ = h.Write([]byte{whisper.WireFormatVersion})
+		g.E(json.NewEncoder(h).Encode(conf))
+		_, _ = h.Write([]byte(content))
+		return h.Sum(nil)
+	}
+
+	fileDigest := func(salt, content string) string {
+		return fmt.Sprintf("# digest: %x\n", sum(salt, content))
+	}
+
+	// Without a salt the hashes are plain SHA-256.
 	g.WriteFile(in, "A=1\n")
+	b := &Batch{}
+	g.False(same(b, conf))
+	g.Eq(g.Read(digest).String(), fmt.Sprintf("A=%x\n", sha256.Sum256([]byte("A=1")))+fileDigest("", "A=1\n"))
+	g.True(same(b, conf))
 
-	// Without a salt the hash is a plain SHA-256.
-	g.E((&Batch{}).writeEnvValues(in, out))
-	g.Eq(g.Read(values).String(), fmt.Sprintf("A=%x\n", sha256.Sum256([]byte("A=1"))))
+	b = &Batch{salt: []byte("salt")}
+	g.False(same(b, conf))
+	g.Eq(g.Read(digest).String(), "A="+saltedHash(b.salt, "A=1")+"\n"+fileDigest("salt", "A=1\n"))
+	g.True(same(b, conf))
 
-	b := &Batch{salt: []byte("salt")}
+	// A change that doesn't affect the value hashes is still detected, such as the whitespace and the recipients.
+	g.WriteFile(in, "A = 1\n")
+	g.False(same(b, conf))
+	g.Eq(g.Read(digest).String(), "A="+saltedHash(b.salt, "A=1")+"\n"+fileDigest("salt", "A = 1\n"))
+	g.True(same(b, conf))
+	g.False(same(b, whisper.Config{CompressionLevel: 1}))
+	g.False(same(b, conf))
 
-	g.E(b.writeEnvValues(in, out))
-	g.Eq(g.Read(values).String(), "A="+saltedHash(b.salt, "A=1")+"\n")
+	// The file has no trailing newline.
+	g.WriteFile(in, "A=1")
+	g.False(same(b, conf))
+	g.Eq(g.Read(digest).String(), "A="+saltedHash(b.salt, "A=1")+"\n"+fileDigest("salt", "A=1"))
 
-	// The stale side file is removed when the file is no longer a valid dotenv file.
+	// The files from v0.13.0 are migrated without re-encryption.
+	g.WriteFile(digest, sum("salt", "A=1"))
+	g.WriteFile(digest+".values", "A="+saltedHash(b.salt, "A=1"))
+	g.True(same(b, conf))
+	g.Eq(g.Read(digest).String(), "A="+saltedHash(b.salt, "A=1")+"\n"+fileDigest("salt", "A=1"))
+	g.False(g.PathExists(digest + ".values"))
+	g.True(same(b, conf))
+
+	// The digest is binary when the file is not a valid dotenv file.
 	g.WriteFile(in, "not valid")
-	g.E(b.writeEnvValues(in, out))
-	g.False(g.PathExists(values))
+	g.False(same(b, conf))
+	g.Eq(g.Read(digest).Bytes(), sum("salt", "not valid"))
+	g.True(same(b, conf))
 
-	// Not a dotenv file name.
-	txt := filepath.Join(dir, "a.txt")
-	g.WriteFile(txt, "A=1\n")
-	g.E(b.writeEnvValues(txt, txt+".wsp"))
-	g.False(g.PathExists(txt + ".wsp.digest.values"))
+	// And when the file name is not a dotenv file name.
+	in = filepath.Join(dir, "a.txt")
+	out = in + ".wsp"
+	g.WriteFile(in, "A=1\n")
+	g.False(same(b, conf))
+	g.Eq(g.Read(out+".digest").Bytes(), sum("salt", "A=1\n"))
 }

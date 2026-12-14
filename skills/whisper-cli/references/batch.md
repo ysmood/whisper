@@ -58,6 +58,7 @@ For each input file `<path>`:
 
 - `<outDir>/<path>.wsp` is the encrypted file. It is always zstd-compressed at the highest level.
 - `<outDir>/<path>.wsp.digest` is a SHA-256 over the wire-format version, the recipients' public keys, and the plaintext. On the next run, a file whose digest matches prints `[skip] not changed` and is not re-encrypted. Adding or removing a recipient changes the digest, so the affected files are re-encrypted.
+- For a valid dotenv file the `.digest` file is text and also has a hash for each value. See [Per-line digest of `.env` files](#per-line-digest-of-env-files).
 
 Delete a `.digest` file to force re-encryption.
 
@@ -76,15 +77,18 @@ WHISPER_SALT="$(cat ~/.whisper-salt)" whisper -be whisper.json
 
 ### Per-line digest of `.env` files
 
-`-be` also writes `<outDir>/<path>.wsp.digest.values` for each valid dotenv file. A file counts as a dotenv file when its name is `.env`, ends with `.env`, or starts with `.env.`, and every line is blank, a `#` comment, or `[export ]KEY=value`. For example, `test.env` produces `test.env.wsp.digest.values`.
+For each valid dotenv file, the `.digest` file is text instead of the 32 binary bytes. A file counts as a dotenv file when its name is `.env`, ends with `.env`, or starts with `.env.`, and every line is blank, a `#` comment, or `[export ]KEY=value`. For example, `test.env` produces a text `test.env.wsp.digest`.
 
 The file mirrors the input line by line, so `git diff` on it shows which lines changed without exposing the values:
 
 - `KEY=value` becomes `KEY=<hash>`. The hash is the hex SHA-256 of `KEY=value`, or the HMAC-SHA256 keyed by `WHISPER_SALT` if it is set. The key is part of the hash, so equal values under different keys have different hashes.
 - A comment line becomes `# <hash>`, because comments often hold commented-out secrets.
 - Blank lines stay blank. The continuation lines of a multi-line quoted value become blank lines, and the whole value is hashed on its first line.
+- The last line is `# digest: <hex>`, the hex of the digest that the `.digest` file holds for other files. It changes on any change, including the ones the lines above don't show, such as a new recipient or a whitespace-only edit.
 
-Key names are visible in this file. Without `WHISPER_SALT` the hashes are unsalted, and dotenv values are often short enough to brute-force, such as ports, flags, and PINs. Set the salt before committing these files, or keep them out of the repo. Setting, changing, or removing the salt changes every hash. A stale `.digest.values` file is removed when the input is no longer a valid dotenv file. `-bd` ignores these files.
+Key names are visible in this file. Without `WHISPER_SALT` the hashes are unsalted, and dotenv values are often short enough to brute-force, such as ports, flags, and PINs. Set the salt before committing these files, or keep them out of the repo. Setting, changing, or removing the salt changes every hash.
+
+A binary `.digest` file written by v0.13.0 or older for a dotenv file is rewritten as text on the next `-be`, without re-encryption if the file is unchanged. The `.digest.values` file that v0.13.0 wrote is removed. If the input is no longer a valid dotenv file, its `.digest` file becomes binary again.
 
 `-be` needs no private key.
 
