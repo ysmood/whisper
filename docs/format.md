@@ -190,7 +190,7 @@ An agent that signs for a client must take the message, check its prefix and len
 
 A reader must do this in order:
 
-1. Check the magic. If the first byte is `0x0a`, say that it's a v1 file.
+1. Check the magic. If the first byte is `0x04` to `0x0a`, say that it's a v1 file and suggest `whisper migrate`.
 2. Read the header length and check the limit **before** allocating memory.
 3. Parse the header. Reject unknown flags, a recipient count of 0, invalid labels, an invalid signature size, and leftover bytes.
 4. Find the entries with the key type and ID of the private key. If there are none, return "not a recipient".
