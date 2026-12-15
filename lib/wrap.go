@@ -14,9 +14,9 @@ import (
 const fileKeySize = 32
 
 const (
-	infoWrap    = "whisper/v2/wrap\x00"
-	infoHeader  = "whisper/v2/header"
-	infoPayload = "whisper/v2/payload"
+	infoWrap    = "whisper/v11/wrap\x00"
+	infoHeader  = "whisper/v11/header"
+	infoPayload = "whisper/v11/payload"
 )
 
 // wrapInfo ties a wrapped key to one exact public key.

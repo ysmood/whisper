@@ -10,7 +10,7 @@ import (
 	"hash"
 	"slices"
 
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // ErrSaltRequired means that the digests were created with a salt, but there is no salt now.
@@ -18,7 +18,7 @@ import (
 var ErrSaltRequired = errors.New("the digest was created with a salt, but no salt is set")
 
 const (
-	digestDomain = "whisper/v2/digest\x00"
+	digestDomain = "whisper/vault/digest\x00"
 
 	digestLinePrefix = "# digest: "
 	digestPlain      = "sha256:"

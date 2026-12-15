@@ -10,8 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/ysmood/whisper/v2/internal/fileutil"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	"github.com/ysmood/whisper/internal/fileutil"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // Decrypt all the files that the identity can read to their original paths.

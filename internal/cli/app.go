@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/urfave/cli/v3"
-	"github.com/ysmood/whisper/v2/internal/fileutil"
-	"github.com/ysmood/whisper/v2/internal/version"
+	"github.com/ysmood/whisper/internal/fileutil"
+	"github.com/ysmood/whisper/internal/version"
 	"golang.org/x/term"
 )
 

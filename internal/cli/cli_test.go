@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // The agent is started as another process of the test binary.
@@ -219,8 +219,8 @@ func TestDecryptErrors(t *testing.T) {
 	g.ok("encrypt", "a.txt", "-t", "@tim", "-o", "tim.wsp")
 	g.fail(3, "not a recipient", "decrypt", "tim.wsp")
 
-	g.write("v1.wsp", "\x0a\x00")
-	g.fail(1, "whisper migrate v1.wsp", "decrypt", "v1.wsp")
+	g.write("old.wsp", "\x0a\x00")
+	g.fail(1, "whisper migrate old.wsp", "decrypt", "old.wsp")
 }
 
 func TestSign(t *testing.T) {
@@ -240,7 +240,7 @@ func TestSign(t *testing.T) {
 	g.Eq(out, "hello")
 	g.Has(errOut, "isn't verified")
 
-	// The cases that whisper v1 got wrong.
+	// The cases that whisper v0.13 got wrong.
 	g.fail(4, "no signature", "decrypt", "plain.wsp", "--from", "@jack")
 	b := g.read("signed.wsp")
 	g.write("cut.wsp", b[:len(b)-66])
@@ -272,7 +272,7 @@ func TestInspect(t *testing.T) {
 
 	res := inspectResult{}
 	g.E(json.Unmarshal([]byte(g.ok("inspect", "a.txt.wsp", "--json")), &res))
-	g.Eq(res.Format, 2)
+	g.Eq(res.Format, 11)
 	g.True(res.Compressed)
 	g.Eq(res.Signer.Label, "@jack")
 	g.Len(res.Recipients, 3)

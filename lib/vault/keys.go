@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/ysmood/whisper/v2/internal/fileutil"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	"github.com/ysmood/whisper/internal/fileutil"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // ErrNoLockFile means that the config has no lockFile.

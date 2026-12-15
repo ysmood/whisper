@@ -34,14 +34,14 @@ var (
 	ErrWeakPassphrase = errors.New("the passphrase is too weak for a deterministic key")
 )
 
-// OldFormatError means that the file was created by whisper v1.
+// OldFormatError means that the file was created by whisper v0.13 or older.
 type OldFormatError struct {
 	// Format is the version byte of the file.
 	Format byte
 }
 
 func (e *OldFormatError) Error() string {
-	return fmt.Sprintf("the file was created by whisper v1 (format %d)", e.Format)
+	return fmt.Sprintf("the file was created by whisper v0.13 or older (format %d)", e.Format)
 }
 
 // corrupted returns an [ErrCorrupted] with the detail of what is wrong.

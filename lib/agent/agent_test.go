@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 var keyNames = []string{"ed25519", "p256", "p384", "p521", "rsa"}
@@ -118,6 +118,26 @@ func TestAgent(t *testing.T) {
 	keys, err = client.List()
 	g.E(err)
 	g.Len(keys, 0)
+}
+
+// A new agent can start right after the old one stops.
+func TestAgentRestart(t *testing.T) {
+	g := got.T(t)
+	addr := testAddr(g)
+	client := NewClient(addr)
+
+	for range 50 {
+		l, err := Listen(addr)
+		g.E(err)
+
+		done := make(chan error, 1)
+		go func() { done <- NewServer().Serve(l) }()
+
+		g.E(client.Ping())
+		g.E(client.Stop())
+		g.Is(client.Ping(), ErrNotRunning)
+		g.E(<-done)
+	}
 }
 
 func TestAgentPassphrase(t *testing.T) {
@@ -228,16 +248,16 @@ func TestPrivateKeyNeverLeaves(t *testing.T) {
 	header, err := whisper.ReadHeader(bytes.NewReader(encrypted))
 	g.E(err)
 
-	message := append([]byte("whisper/v2/sign\x00"), make([]byte, 73)...)
+	message := append([]byte("whisper/v11/sign\x00"), make([]byte, 73)...)
 	responses := 0
 
 	for _, op := range []operation{opPing, opAdd, opList, opUnwrap, opSign, "export", "", opRemove, opAdd, opStop} {
 		for _, name := range names {
 			conn, err := dial(addr)
-			if err != nil {
-				g.Eq(op, opStop)
-				continue
+			if op == opStop && responses > 0 && err != nil {
+				break // It already stopped.
 			}
+			g.E(err)
 
 			g.E(send(conn, request{
 				Protocol: Protocol, Operation: op, Path: keyPath(g, name), Passphrase: "test",

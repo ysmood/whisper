@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // Unlocking a private key is slow on purpose, so it can't be too short.
@@ -50,22 +50,17 @@ func (s *Server) Serve(l net.Listener) error {
 			return fmt.Errorf("failed to accept a connection: %w", err)
 		}
 
-		wg.Go(func() {
-			stop := s.handleConn(conn)
-			if stop {
-				_ = l.Close()
-			}
-		})
+		wg.Go(func() { s.handleConn(conn, l) })
 	}
 }
 
-func (s *Server) handleConn(conn net.Conn) (stop bool) {
+func (s *Server) handleConn(conn net.Conn, l net.Listener) {
 	defer func() { _ = conn.Close() }()
 
 	err := conn.SetDeadline(time.Now().Add(connTimeout))
 	if err != nil {
 		s.Logger.Warn("failed to set the deadline", "err", err)
-		return false
+		return
 	}
 
 	req := request{}
@@ -73,7 +68,12 @@ func (s *Server) handleConn(conn net.Conn) (stop bool) {
 	err = receive(conn, &req)
 	if err != nil {
 		s.Logger.Warn("invalid request", "err", err)
-		return false
+		return
+	}
+
+	// Stop before the response, so that a new agent can start right after the client gets it.
+	if req.Operation == opStop {
+		_ = l.Close()
 	}
 
 	res, err := s.handle(req)
@@ -85,8 +85,6 @@ func (s *Server) handleConn(conn net.Conn) (stop bool) {
 	if err != nil {
 		s.Logger.Warn("failed to respond", "err", err)
 	}
-
-	return req.Operation == opStop
 }
 
 func (s *Server) handle(req request) (response, error) {

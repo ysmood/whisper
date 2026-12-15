@@ -12,7 +12,7 @@ import (
 
 // Key derives the key without checking the strength of the passphrase.
 //
-// It's the same as in whisper v1. It can't change, or people will lose their keys.
+// It's the same as in whisper v0.13. It can't change, or people will lose their keys.
 func Key(passphrase string) (ed25519.PrivateKey, error) {
 	salt := sha256.Sum256([]byte(passphrase))
 	derived := argon2.IDKey([]byte(passphrase), salt[:], 1, 64*1024, 4, 32)

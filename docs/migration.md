@@ -1,15 +1,15 @@
-# Migrate from v1 to v2
+# Migrate from v0.13 to v0.14
 
-v2 has a new file format and new commands. v1 can't read v2 files, so everyone in a team has to upgrade together.
+v0.14 has a new file format and new commands. Older versions can't read the new files, so everyone in a team has to upgrade together.
 
-v1 doesn't detect if someone changed an encrypted file, and `whisper -s` accepts files that aren't signed at all. Don't rely on it to prove who sent a file.
+Older versions don't detect if someone changed an encrypted file, and `whisper -s` accepts files that aren't signed at all. Don't rely on it to prove who sent a file.
 
 ## Convert the files
 
 Commit or back up your files first, because they are replaced.
 
 ```bash
-go install github.com/ysmood/whisper/v2@latest
+go install github.com/ysmood/whisper@latest
 
 whisper migrate --dry-run             # show what would change
 whisper migrate                       # convert ./whisper.json and its files
@@ -18,16 +18,16 @@ whisper migrate old.wsp --to @jack    # convert a single file
 
 - The files are decrypted in memory, so no plaintext is written to the disk.
 - Files that you can't decrypt are left alone, and the exit code is 3. Someone who can decrypt them runs the same command again.
-- A single file needs `--to`, because a v1 file doesn't have the full keys of its recipients.
-- The signature of a v1 file can't be kept. Use `--sign` to sign the new file by yourself.
-- Whisper can't know if a v1 file was tampered with. Only migrate files from a source that you trust, such as your own git repository.
-- It reads the files of v0.12.0 and later. For an older file, the error says which release can decrypt it.
+- A single file needs `--to`, because an old file doesn't have the full keys of its recipients.
+- The signature of an old file can't be kept. Use `--sign` to sign the new file by yourself.
+- Whisper can't know if an old file was tampered with. Only migrate files from a source that you trust, such as your own git repository.
+- It reads the files of v0.12.0 and later. For an even older file, the error says which release can decrypt it.
 
 ## What changes in whisper.json
 
 `whisper migrate` does this for you:
 
-| v1 | v2 |
+| v0.13 | v0.14 |
 | --- | --- |
 | | `"version": 2` is required |
 | `excludeFiles`, a list of path prefixes | `exclude`, a list of glob patterns. `secrets/a` becomes `secrets/a*` |
@@ -45,7 +45,7 @@ whisper migrate old.wsp --to @jack    # convert a single file
 
 ## Commands
 
-| v1 | v2 |
+| v0.13 | v0.14 |
 | --- | --- |
 | `whisper -e KEY file > file.wsp` | `whisper encrypt file --to KEY` |
 | `whisper file.wsp` | `whisper decrypt file.wsp` |
@@ -64,4 +64,4 @@ whisper migrate old.wsp --to @jack    # convert a single file
 
 ## Library
 
-The import path is `github.com/ysmood/whisper/v2/lib`. `Config` is replaced by `EncryptOptions` and `DecryptOptions`, and the agent moved to `lib/agent`.
+The import path is `github.com/ysmood/whisper/lib`. `Config` is replaced by `EncryptOptions` and `DecryptOptions`, and the agent moved to `lib/agent`.

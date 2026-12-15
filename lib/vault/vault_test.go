@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 type T struct {
@@ -191,9 +191,9 @@ func TestVaultChanges(t *testing.T) {
 	g.Eq(g.status(), "s/a.txt new, s/b.txt changed")
 	g.Eq(g.encrypt(false), []string{"encrypted s/a.txt", "encrypted s/b.txt"})
 
-	// The encrypted file is from v1, or is broken.
+	// The encrypted file is from v0.13, or is broken.
 	g.write("vault/s/a.txt.wsp", "\x0a\x00")
-	g.write("vault/s/b.txt.wsp", "wsp\x02")
+	g.write("vault/s/b.txt.wsp", "wsp\x0b")
 	g.Eq(g.status(), "s/a.txt changed, s/b.txt changed")
 	g.encrypt(false)
 

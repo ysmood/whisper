@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/urfave/cli/v3"
-	whisper "github.com/ysmood/whisper/v2/lib"
-	"github.com/ysmood/whisper/v2/lib/vault"
+	whisper "github.com/ysmood/whisper/lib"
+	"github.com/ysmood/whisper/lib/vault"
 )
 
 const defaultConfig = "whisper.json"

@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 const (
@@ -31,8 +31,8 @@ const (
 )
 
 var (
-	// ErrOldConfig means that the config is from whisper v1.
-	ErrOldConfig = errors.New(`the config has no "version": 2, it's from whisper v1`)
+	// ErrOldConfig means that the config is from whisper v0.13 or older.
+	ErrOldConfig = errors.New(`the config has no "version": 2, it's from whisper v0.13 or older`)
 
 	// ErrInvalidConfig means that the content of the config is wrong.
 	ErrInvalidConfig = errors.New("invalid config")

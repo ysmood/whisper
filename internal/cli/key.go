@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/urfave/cli/v3"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 func (a *App) keyCommand() *cli.Command {

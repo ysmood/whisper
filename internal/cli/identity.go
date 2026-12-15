@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ysmood/whisper/v2/internal/deterministic"
-	whisper "github.com/ysmood/whisper/v2/lib"
-	"github.com/ysmood/whisper/v2/lib/agent"
+	"github.com/ysmood/whisper/internal/deterministic"
+	whisper "github.com/ysmood/whisper/lib"
+	"github.com/ysmood/whisper/lib/agent"
 )
 
 const passphraseAttempts = 3
@@ -25,7 +25,7 @@ type identityFinder struct {
 	// noAgent is for the jobs that the agent can't do.
 	noAgent bool
 
-	// allowWeakKey allows a deterministic key that v1 allowed.
+	// allowWeakKey allows a deterministic key that v0.13 allowed.
 	allowWeakKey bool
 
 	unlocked map[string]*whisper.PrivateKey

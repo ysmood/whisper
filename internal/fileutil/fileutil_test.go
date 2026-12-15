@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	"github.com/ysmood/whisper/v2/internal/fileutil"
+	"github.com/ysmood/whisper/internal/fileutil"
 )
 
 func TestWriteFile(t *testing.T) {

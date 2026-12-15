@@ -13,7 +13,7 @@ import (
 	"testing/iotest"
 
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 var keyNames = []string{"ed25519", "p256", "p384", "p521", "rsa"}
@@ -220,7 +220,7 @@ func TestSignature(t *testing.T) {
 	g.Is(err, whisper.ErrSignature)
 
 	// A key never signs anything else.
-	for _, msg := range []string{"", "whisper/v2/sign\x00", strings.Repeat("a", 89), "whisper/v2/sign\x00" + strings.Repeat("a", 74)} {
+	for _, msg := range []string{"", "whisper/v11/sign\x00", strings.Repeat("a", 90), "whisper/v11/sign\x00" + strings.Repeat("a", 74)} {
 		_, err = alice.Sign([]byte(msg))
 		g.Err(err)
 	}
@@ -284,7 +284,7 @@ func TestNotWhisperFile(t *testing.T) {
 	g.Eq(old.Format, byte(10))
 
 	// The header length is checked before the memory is allocated.
-	_, err = whisper.ReadHeader(strings.NewReader("wsp\x02\xff\xff\xff"))
+	_, err = whisper.ReadHeader(strings.NewReader("wsp\x0b\xff\xff\xff"))
 	g.Is(err, whisper.ErrCorrupted)
 }
 
@@ -301,7 +301,7 @@ func TestVectors(t *testing.T) {
 		to = append(to, key)
 	}
 
-	text := []byte("hello from v2\n")
+	text := []byte("hello\n")
 	long := bytes.Repeat([]byte("0123456789abcdef"), 5000)
 
 	for name, v := range map[string]struct {

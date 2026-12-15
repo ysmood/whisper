@@ -23,7 +23,7 @@ func DefaultAddr() (string, error) {
 		return "", fmt.Errorf("failed to get the cache directory: %w", err)
 	}
 
-	return filepath.Join(dir, "whisper", "agent-v2.sock"), nil
+	return filepath.Join(dir, "whisper", "key-agent.sock"), nil
 }
 
 func dial(addr string) (net.Conn, error) {

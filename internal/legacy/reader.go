@@ -1,7 +1,7 @@
-// Package v1 reads the files and the config of whisper v1. It's only for "whisper migrate".
+// Package legacy reads the files and the config of whisper v0.13. It's only for "whisper migrate".
 //
-// The files of v1 have no integrity check. Someone could have changed them, and there is no way to know.
-package v1
+// These files have no integrity check. Someone could have changed them, and there is no way to know.
+package legacy
 
 import (
 	"bytes"
@@ -21,7 +21,7 @@ import (
 
 	"filippo.io/edwards25519"
 	"github.com/klauspost/compress/zstd"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // Format is the only version of the file format that is supported. It's from v0.12.0 to v0.13.x.
@@ -40,10 +40,10 @@ const (
 	guardSize = 4
 )
 
-// ErrMalformed means that it isn't a valid file of whisper v1.
-var ErrMalformed = fmt.Errorf("malformed whisper v1 file: %w", whisper.ErrCorrupted)
+// ErrMalformed means that it isn't a valid old file.
+var ErrMalformed = fmt.Errorf("malformed old whisper file: %w", whisper.ErrCorrupted)
 
-// File of whisper v1.
+// File of whisper v0.13.
 type File struct {
 	// Signed reports whether the file is signed. The signature isn't verified.
 	Signed bool
@@ -53,7 +53,7 @@ type File struct {
 	payload    []byte
 }
 
-// IsOld reports whether the data is a file of whisper v1 or older.
+// IsOld reports whether the data is a file of whisper v0.13 or older.
 func IsOld(data []byte) bool {
 	var old *whisper.OldFormatError
 

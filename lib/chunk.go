@@ -16,7 +16,7 @@ const (
 	chunkSize = 64 * 1024
 	tagSize   = 16
 
-	signPrefix = "whisper/v2/sign\x00"
+	signPrefix = "whisper/v11/sign\x00"
 
 	// The prefix, the header hash, the chunk index, the last flag, and the data hash.
 	chunkMessageSize = len(signPrefix) + sha256.Size + 8 + 1 + sha256.Size

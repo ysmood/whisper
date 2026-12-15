@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -113,7 +113,7 @@ func TestDeterministicKey(t *testing.T) {
 
 	const pass = "plunging ravioli tweak sandbar yodel"
 
-	// The output of v1. If this changes, people lose their keys.
+	// The output of v0.13. If this changes, people lose their keys.
 	const want = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAHE9rQvaSJ5UcnALL7Oc0SoeHxdVf5h3al1/+2UfnkV c"
 
 	prv, pub, err := whisper.GenerateKey(whisper.GenerateOptions{Deterministic: true, Passphrase: pass, Comment: "c"})

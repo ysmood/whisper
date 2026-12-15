@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ysmood/whisper/v2/internal/fileutil"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	"github.com/ysmood/whisper/internal/fileutil"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // How long a remote key is used before it's fetched again.
@@ -116,7 +116,7 @@ func keyCacheDir() (string, error) {
 		return "", fmt.Errorf("failed to get the cache directory: %w", err)
 	}
 
-	return filepath.Join(dir, "whisper", "keys-v2"), nil
+	return filepath.Join(dir, "whisper", "keys"), nil
 }
 
 func keyCachePath(id string) (string, error) {

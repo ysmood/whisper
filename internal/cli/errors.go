@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/ysmood/whisper/v2/lib/agent"
-	"github.com/ysmood/whisper/v2/lib/vault"
+	"github.com/ysmood/whisper/lib/agent"
+	"github.com/ysmood/whisper/lib/vault"
 
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // The exit codes are documented in the README.

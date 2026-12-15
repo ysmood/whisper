@@ -3,7 +3,7 @@ package version
 
 import "runtime/debug"
 
-// Version is the tag of a release, such as "v2.0.0". The release build sets it, see .goreleaser.yaml .
+// Version is the tag of a release, such as "v0.14.0". The release build sets it, see .goreleaser.yaml .
 var Version = ""
 
 // Describe returns the version for people. It's the tag of the release,

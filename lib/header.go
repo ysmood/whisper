@@ -13,11 +13,14 @@ import (
 )
 
 const (
-	// Magic is how a whisper file starts. The last byte is the version of the format.
-	Magic = "wsp\x02"
+	// Format is the version of the file format. The versions before it are from whisper v0.13 and older.
+	Format = 11
+
+	// Magic is how a whisper file starts. The last byte is the [Format].
+	Magic = "wsp\x0b"
 
 	// MagicBase64 is how a whisper file starts if it's encoded as base64.
-	MagicBase64 = "d3NwA"
+	MagicBase64 = "d3NwC"
 
 	maxHeaderSize    = 1 << 20
 	maxLabelSize     = 1024
@@ -28,7 +31,7 @@ const (
 	prefixSize = len(Magic) + 3
 )
 
-// The version bytes that whisper v1 files start with.
+// The version bytes that the files of whisper v0.13 and older start with.
 const (
 	oldFormatMin = 4
 	oldFormatMax = 10

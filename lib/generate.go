@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ysmood/whisper/v2/internal/deterministic"
+	"github.com/ysmood/whisper/internal/deterministic"
 	"golang.org/x/crypto/ssh"
 )
 

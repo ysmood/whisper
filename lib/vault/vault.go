@@ -14,8 +14,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ysmood/whisper/v2/internal/fileutil"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	"github.com/ysmood/whisper/internal/fileutil"
+	whisper "github.com/ysmood/whisper/lib"
 	"golang.org/x/sync/errgroup"
 )
 

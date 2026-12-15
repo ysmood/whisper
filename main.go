@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/ysmood/whisper/v2/internal/cli"
+	"github.com/ysmood/whisper/internal/cli"
 )
 
 func main() {

@@ -11,11 +11,12 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/urfave/cli/v3"
-	"github.com/ysmood/whisper/v2/internal/fileutil"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	"github.com/ysmood/whisper/internal/fileutil"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 const (
@@ -277,7 +278,7 @@ func (a *App) inspect(ctx context.Context, cmd *cli.Command) error {
 	_ = payload.Close()
 
 	if cmd.Bool("json") {
-		res := inspectResult{Format: 2, Compressed: header.Compressed}
+		res := inspectResult{Format: whisper.Format, Compressed: header.Compressed}
 
 		if s := header.Signer; s != nil {
 			res.Signer = &inspectKey{s.Label, s.Type.String(), s.ID.String()}
@@ -300,7 +301,7 @@ func (a *App) inspect(ctx context.Context, cmd *cli.Command) error {
 		compressed = "yes"
 	}
 
-	rows := [][]string{{"format:", "v2"}, {"compressed:", compressed}, {"signed:", signed}}
+	rows := [][]string{{"format:", strconv.Itoa(whisper.Format)}, {"compressed:", compressed}, {"signed:", signed}}
 
 	for i, r := range header.Recipients {
 		name := ""

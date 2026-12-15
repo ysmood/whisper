@@ -24,7 +24,7 @@ func DefaultAddr() (string, error) {
 		name = name[i+1:]
 	}
 
-	return `\\.\pipe\whisper-agent-v2-` + name, nil
+	return `\\.\pipe\whisper-key-agent-` + name, nil
 }
 
 func dial(addr string) (net.Conn, error) {

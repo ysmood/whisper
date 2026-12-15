@@ -1,4 +1,4 @@
-package v1
+package legacy
 
 import (
 	"bytes"
@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ysmood/whisper/v2/lib/vault"
+	"github.com/ysmood/whisper/lib/vault"
 )
 
 const (
@@ -14,7 +14,7 @@ const (
 	newSchema = "vault_schema.json"
 )
 
-// The fields of the config of v1. Their names are case-insensitive, because v1 used encoding/json .
+// The fields of the old config. Their names are case-insensitive, because it was parsed by encoding/json .
 var fields = []string{"$schema", "groups", "admins", "files", "excludeFiles", "outDir"}
 
 type field struct {
@@ -22,11 +22,11 @@ type field struct {
 	value json.RawMessage
 }
 
-// ConvertConfig to v2. It keeps the order of the fields, and the format of the values that don't change.
+// ConvertConfig converts the config of v0.13 to the current version. It keeps the order of the fields, and the format of the values that don't change.
 func ConvertConfig(data []byte) ([]byte, error) {
 	list, err := parseFields(data)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse the v1 config: %w", err)
+		return nil, fmt.Errorf("failed to parse the old config: %w", err)
 	}
 
 	schema := []field{}
@@ -76,7 +76,7 @@ func ConvertConfig(data []byte) ([]byte, error) {
 
 	_, err = vault.ParseConfig(converted)
 	if err != nil {
-		return nil, fmt.Errorf("can't convert the v1 config: %w", err)
+		return nil, fmt.Errorf("can't convert the old config: %w", err)
 	}
 
 	return converted, nil
@@ -135,7 +135,7 @@ func parseFields(data []byte) ([]field, error) {
 	}
 
 	if len(unknown) > 0 {
-		return nil, fmt.Errorf("unknown fields: %s . Fix or remove them first, v1 ignored them", strings.Join(unknown, ", "))
+		return nil, fmt.Errorf("unknown fields: %s . Fix or remove them first, the old versions ignored them", strings.Join(unknown, ", "))
 	}
 
 	return list, nil
@@ -143,7 +143,7 @@ func parseFields(data []byte) ([]field, error) {
 
 var patternEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`)
 
-// v1 excludes all the paths that start with the value, so "a/b" also excludes "a/bc.txt".
+// The old versions exclude all the paths that start with the value, so "a/b" also excludes "a/bc.txt".
 // The new patterns exclude the same files, or files that were excluded could be encrypted and shared.
 func convertExclude(value json.RawMessage) (json.RawMessage, error) {
 	prefixes := []string{}

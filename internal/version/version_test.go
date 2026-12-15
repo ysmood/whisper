@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	"github.com/ysmood/whisper/v2/internal/version"
+	"github.com/ysmood/whisper/internal/version"
 )
 
 func TestDescribe(t *testing.T) {
@@ -12,7 +12,7 @@ func TestDescribe(t *testing.T) {
 
 	g.Neq(version.Describe(), "")
 
-	version.Version = "v2.0.0"
+	version.Version = "v0.14.0"
 	defer func() { version.Version = "" }()
-	g.Eq(version.Describe(), "v2.0.0")
+	g.Eq(version.Describe(), "v0.14.0")
 }

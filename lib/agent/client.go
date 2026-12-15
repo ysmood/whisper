@@ -5,7 +5,7 @@ import (
 	"net"
 	"time"
 
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // Client of the agent.

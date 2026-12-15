@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ysmood/whisper/v2/internal/deterministic"
-	whisper "github.com/ysmood/whisper/v2/lib"
+	"github.com/ysmood/whisper/internal/deterministic"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // The files were created by whisper v0.13.2 .
-func (g *T) copyV1(name string) {
-	p, err := filepath.Abs(filepath.Join(filepath.Dir(testdata), "..", "internal", "v1", "testdata", name))
+func (g *T) copyLegacy(name string) {
+	p, err := filepath.Abs(filepath.Join(filepath.Dir(testdata), "..", "internal", "legacy", "testdata", name))
 	g.E(err)
 
 	stat, err := os.Stat(p)
@@ -27,7 +27,7 @@ func (g *T) copyV1(name string) {
 
 func TestMigrateVault(t *testing.T) {
 	g := setup(t)
-	g.copyV1("vault")
+	g.copyLegacy("vault")
 	t.Chdir("vault")
 	old := g.read("whisper.json")
 
@@ -42,7 +42,7 @@ func TestMigrateVault(t *testing.T) {
 
 	// Someone without any access leaves the config alone.
 	g.write("p521", g.key("p521"))
-	g.fail(3, "still v1: 3", "migrate", "--key", "p521")
+	g.fail(3, "still in the old format: 3", "migrate", "--key", "p521")
 	g.Eq(g.read("whisper.json"), old)
 
 	// The key in ~/.ssh can only read two of the files.
@@ -79,7 +79,7 @@ func TestMigrateVault(t *testing.T) {
 
 func TestMigrateFile(t *testing.T) {
 	g := setup(t)
-	g.copyV1("signed.wsp")
+	g.copyLegacy("signed.wsp")
 	old := g.read("signed.wsp")
 
 	g.fail(2, "--to is required", "migrate", "signed.wsp")
@@ -91,14 +91,14 @@ func TestMigrateFile(t *testing.T) {
 	g.Eq(g.ok("decrypt", "signed.wsp", "--from", "@jack"), "hello from v1\n")
 
 	_, _, errOut = g.run("migrate", "signed.wsp")
-	g.Has(errOut, "already v2")
+	g.Has(errOut, "already in the new format")
 
 	g.write("a.txt", "hello")
 	g.fail(1, "neither", "migrate", "a.txt")
 	g.fail(1, "whisper.json", "migrate")
 
-	// Only the migration can read v1 files.
-	g.copyV1("plain.wsp")
+	// Only the migration can read old files.
+	g.copyLegacy("plain.wsp")
 	g.fail(1, "whisper migrate plain.wsp", "decrypt", "plain.wsp")
 	g.fail(1, "whisper migrate plain.wsp", "inspect", "plain.wsp")
 }

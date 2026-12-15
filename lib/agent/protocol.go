@@ -10,7 +10,7 @@ import (
 	"io"
 	"net"
 
-	whisper "github.com/ysmood/whisper/v2/lib"
+	whisper "github.com/ysmood/whisper/lib"
 )
 
 // Protocol is the version of the protocol between the client and the server.

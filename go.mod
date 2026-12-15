@@ -1,4 +1,4 @@
-module github.com/ysmood/whisper/v2
+module github.com/ysmood/whisper
 
 go 1.27.4
 

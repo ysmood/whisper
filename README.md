@@ -9,14 +9,14 @@ Encrypt files for people by their SSH or GitHub keys.
 - Has an agent that keeps your private keys unlocked, so you enter a passphrase once.
 - Streams large files, and compresses them.
 
-Upgrading from v1? See the [migration guide](docs/migration.md).
+Upgrading from v0.13 or older? See the [migration guide](docs/migration.md).
 
 ## Installation
 
 Download the binary from the [release page](https://github.com/ysmood/whisper/releases), or use Go:
 
 ```bash
-go install github.com/ysmood/whisper/v2@latest
+go install github.com/ysmood/whisper@latest
 ```
 
 Run `whisper completion --help` to enable the shell completion.
@@ -195,7 +195,7 @@ When you decrypt a large file to stdout, the first part can be printed before wh
 ## Library
 
 ```go
-import whisper "github.com/ysmood/whisper/v2/lib"
+import whisper "github.com/ysmood/whisper/lib"
 ```
 
-See the [package doc](https://pkg.go.dev/github.com/ysmood/whisper/v2/lib). The vault is in [lib/vault](https://pkg.go.dev/github.com/ysmood/whisper/v2/lib/vault), and the agent is in [lib/agent](https://pkg.go.dev/github.com/ysmood/whisper/v2/lib/agent). The file format is described in [docs/format.md](docs/format.md).
+See the [package doc](https://pkg.go.dev/github.com/ysmood/whisper/lib). The vault is in [lib/vault](https://pkg.go.dev/github.com/ysmood/whisper/lib/vault), and the agent is in [lib/agent](https://pkg.go.dev/github.com/ysmood/whisper/lib/agent). The file format is described in [docs/format.md](docs/format.md).

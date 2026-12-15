@@ -7,13 +7,13 @@ description: Encrypt, decrypt, sign, and verify files and secrets with the `whis
 
 `whisper` encrypts files for people by their SSH keys: local ones, or the ones GitHub publishes at `https://github.com/<id>.keys`. It supports Ed25519, ECDSA, and RSA. Encrypted files use the `.wsp` extension.
 
-This skill is for **v2**. Check it first:
+This skill is for **v0.14 and later**. Check it first:
 
 ```bash
-whisper version    # must be v2 or later
+whisper version    # must be v0.14.0 or later
 ```
 
-If it's missing, or is v1 (it has no `version` command), run `go install github.com/ysmood/whisper/v2@latest`, or download it from https://github.com/ysmood/whisper/releases. v1 can't read v2 files, so ask the user before you upgrade a shared setup.
+If it's missing, or is older (it has no `version` command), run `go install github.com/ysmood/whisper@latest`, or download it from https://github.com/ysmood/whisper/releases. Older versions can't read the new files, so ask the user before you upgrade a shared setup.
 
 ## Common tasks
 
@@ -97,9 +97,9 @@ whisper vault decrypt             # decrypt what you can read to the original pa
 
 Before you write or edit a `whisper.json`, read [references/vault.md](references/vault.md).
 
-## Files from v1
+## Files from v0.13 or older
 
-If a command says `the file was created by whisper v1` or `it's from whisper v1`, the files must be converted by `whisper migrate`. It replaces them, so ask the user first, and show them the output of `whisper migrate --dry-run`. See https://github.com/ysmood/whisper/blob/main/docs/migration.md .
+If a command says `created by whisper v0.13 or older` or `it's from whisper v0.13 or older`, the files must be converted by `whisper migrate`. It replaces them, so ask the user first, and show them the output of `whisper migrate --dry-run`. See https://github.com/ysmood/whisper/blob/main/docs/migration.md .
 
 ## Troubleshooting
 

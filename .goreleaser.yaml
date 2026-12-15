@@ -1,4 +1,4 @@
-# A tag such as v2.0.0 runs it by .github/workflows/release.yml .
+# A tag such as v0.14.0 runs it by .github/workflows/release.yml .
 version: 2
 
 project_name: whisper
@@ -10,4 +10,4 @@ builds:
     ldflags:
       - -s -w
       # The output of "whisper version".
-      - -X github.com/ysmood/whisper/v2/internal/version.Version={{ .Tag }}
+      - -X github.com/ysmood/whisper/internal/version.Version={{ .Tag }}

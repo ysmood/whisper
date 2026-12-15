@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/urfave/cli/v3"
-	"github.com/ysmood/whisper/v2/lib/agent"
+	"github.com/ysmood/whisper/lib/agent"
 )
 
 const agentStartTimeout = 5 * time.Second

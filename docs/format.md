@@ -1,6 +1,8 @@
-# Whisper file format v2
+# Whisper file format 11
 
 Status: draft for review.
+
+The formats up to 10 are from whisper v0.13 and older, and have a different structure. Format 11 is used since v0.14.
 
 A whisper file (`.wsp`) holds data encrypted for one or more SSH public keys. It is compressed by default and can be signed.
 
@@ -43,7 +45,7 @@ Not covered:
 
 | Field | Size | Value |
 | --- | --- | --- |
-| magic | 4 | `77 73 70 02` (`wsp` and the version) |
+| magic | 4 | `77 73 70 0b` (`wsp` and the version of the format, 11) |
 | header length | u24 | Size of the header below, at most 1,048,576 |
 | flags | u8 | Bit 0: compressed. Bit 1: signed. The others must be 0 |
 | signer | | Only if signed, see below |
@@ -104,8 +106,8 @@ A label says where a key came from, such as `@jack` or `@https://host/x.keys`. I
 The file key is 32 bytes from a secure random source, never reused.
 
 ```
-header key  = HKDF-SHA256(secret = file key, salt = "", info = "whisper/v2/header",  length = 32)
-payload key = HKDF-SHA256(secret = file key, salt = "", info = "whisper/v2/payload", length = 32)
+header key  = HKDF-SHA256(secret = file key, salt = "", info = "whisper/v11/header",  length = 32)
+payload key = HKDF-SHA256(secret = file key, salt = "", info = "whisper/v11/payload", length = 32)
 ```
 
 ### Wrapping the file key
@@ -113,7 +115,7 @@ payload key = HKDF-SHA256(secret = file key, salt = "", info = "whisper/v2/paylo
 Every key type uses this context, which ties the wrapped key to one exact public key:
 
 ```
-wrap info = "whisper/v2/wrap" | 0x00 | ssh(recipient key)
+wrap info = "whisper/v11/wrap" | 0x00 | ssh(recipient key)
 ```
 
 **Types 1 to 4** use HPKE ([RFC 9180](https://www.rfc-editor.org/rfc/rfc9180)) in base mode, with one message and no additional data:
@@ -170,13 +172,13 @@ Every chunk except the last is exactly `signature size + 65,536 + 16` bytes, so 
 ### Signature
 
 ```
-message = "whisper/v2/sign" | 0x00
+message = "whisper/v11/sign" | 0x00
         | SHA-256(magic | header length | header | header MAC)
         | chunk index as u64 | last
         | SHA-256(chunk data)
 ```
 
-The message is always 89 bytes.
+The message is always 90 bytes.
 
 | Key | Signature |
 | --- | --- |
@@ -190,7 +192,7 @@ An agent that signs for a client must take the message, check its prefix and len
 
 A reader must do this in order:
 
-1. Check the magic. If the first byte is `0x04` to `0x0a`, say that it's a v1 file and suggest `whisper migrate`.
+1. Check the magic. If the first byte is `0x04` to `0x0a`, say that it's from whisper v0.13 or older and suggest `whisper migrate`.
 2. Read the header length and check the limit **before** allocating memory.
 3. Parse the header. Reject unknown flags, a recipient count of 0, invalid labels, an invalid signature size, and leftover bytes.
 4. Find the entries with the key type and ID of the private key. If there are none, return "not a recipient".
@@ -205,7 +207,7 @@ If no signer is expected, a signed file can still be decrypted, but the caller m
 
 ## Base64
 
-A file can also be encoded as standard base64 with padding. Line breaks are ignored. It always starts with `d3NwA`, which is how a reader detects it.
+A file can also be encoded as standard base64 with padding. Line breaks are ignored. It always starts with `d3NwC`, which is how a reader detects it.
 
 ## Size
 
@@ -228,7 +230,7 @@ Every chunk after the first adds 16 bytes. Signing adds 13 bytes, the label, and
 - **A signature per chunk:** one signature at the end is smaller, but a streaming reader would release data before checking it. The cost is one signature operation per 64 KiB, which is slow for large files signed with RSA.
 - **A separate header MAC:** it detects a changed header before any data is processed. It also stops a sender from crafting one file that decrypts to different data for different recipients.
 - **AES-GCM with counter nonces:** this is safe because every file has a new key, so a nonce is never used twice with the same key.
-- **Using SSH keys for both signing and encryption:** this is the point of whisper, but it isn't what SSH keys were designed for. Every use has its own `whisper/v2/...` prefix, so a value made for one purpose can't be used for another.
+- **Using SSH keys for both signing and encryption:** this is the point of whisper, but it isn't what SSH keys were designed for. Every use has its own `whisper/v11/...` prefix, so a value made for one purpose can't be used for another.
 
 ## Questions for the cryptography review
 
