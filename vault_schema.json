@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "description": "The config of a whisper vault. Doc: https://github.com/ysmood/whisper",
+  "type": "object",
+  "required": ["version", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "The URL of this schema.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The version of the config format.",
+      "const": 2
+    },
+    "groups": {
+      "description": "Defines groups of members. The key is the group name, it must start with '$'.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^\\$.+": {
+          "$ref": "#/definitions/group"
+        }
+      }
+    },
+    "admins": {
+      "description": "Members who can decrypt all the files.",
+      "$ref": "#/definitions/group"
+    },
+    "files": {
+      "description": "Defines the files to encrypt and who can decrypt them. The key is the path of a file or a folder. It's relative to the config file, and uses '/' as the separator.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/group"
+      }
+    },
+    "exclude": {
+      "description": "The files in the folders of 'files' to ignore. A file that is listed in 'files' by its own path is never ignored.",
+      "type": "array",
+      "items": {
+        "description": "A glob pattern that is relative to the config file, such as 'secrets/tmp' or '**/*.bak'. A pattern that matches a folder ignores everything in it. '**' matches any number of folders.",
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "outDir": {
+      "description": "The folder of the encrypted files. It's relative to the config file, and uses '/' as the separator.",
+      "type": "string",
+      "default": "vault"
+    },
+    "lockFile": {
+      "description": "The path of the lock file, such as 'vault/whisper.lock'. It records the keys of GitHub users and URLs, so that they only change when you run 'whisper vault update-keys'. There is no lock file by default.",
+      "type": "string"
+    }
+  },
+  "definitions": {
+    "group": {
+      "description": "A list of members.",
+      "type": "array",
+      "items": {
+        "description": "A group name such as '$backend', a GitHub user such as '@jack' or '@jack:ed25519', a URL such as '@https://host/x.keys' or '@https://host/x.keys#ed25519', or the path of a public key file.",
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

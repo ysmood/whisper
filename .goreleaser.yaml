@@ -1,0 +1,13 @@
+# A tag such as v2.0.0 runs it by .github/workflows/release.yml .
+version: 2
+
+project_name: whisper
+
+builds:
+  - env:
+      # A static binary runs on any machine.
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+      # The output of "whisper version".
+      - -X github.com/ysmood/whisper/v2/internal/version.Version={{ .Tag }}

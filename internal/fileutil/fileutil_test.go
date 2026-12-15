@@ -44,6 +44,13 @@ func TestWriteFile(t *testing.T) {
 		return
 	}
 
+	_ = fileutil.WriteFile(path, 0o600, func(io.Writer) error {
+		g.Eq(count(), 2)
+		fileutil.RemoveTempFiles()
+		g.Eq(count(), 1)
+		return broken
+	})
+
 	// The permission and the symlink are kept.
 	g.E(os.Chmod(path, 0o640))
 	link := filepath.Join(dir, "link")

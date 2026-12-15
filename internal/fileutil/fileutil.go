@@ -8,7 +8,20 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 )
+
+// The temp files that are being written.
+var tempFiles sync.Map
+
+// RemoveTempFiles deletes the temp files that are being written.
+// Call it before the process is killed, because they can have secrets.
+func RemoveTempFiles() {
+	tempFiles.Range(func(path, _ any) bool {
+		_ = os.Remove(path.(string))
+		return true
+	})
+}
 
 // WriteFile calls the write function with a temp file, then renames the file to the path.
 // If anything fails, the path isn't touched, and no partial file is left behind.
@@ -39,7 +52,11 @@ func WriteFile(path string, perm fs.FileMode, write func(w io.Writer) error) (er
 		return fmt.Errorf("failed to create a temp file: %w", err)
 	}
 
+	tempFiles.Store(tmp.Name(), nil)
+
 	defer func() {
+		tempFiles.Delete(tmp.Name())
+
 		if err != nil {
 			_ = tmp.Close()
 			_ = os.Remove(tmp.Name())
