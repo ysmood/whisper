@@ -96,7 +96,7 @@ It is only a hint for finding the right entry. Two keys can share an ID, so a re
 
 A label says where a key came from, such as `@jack` or `@https://host/x.keys`. It is empty for a local file, so local paths are never leaked.
 
-- It must be valid UTF-8, at most 1024 bytes, without control characters. A reader must reject other labels, since they could inject terminal escape codes into `whisper inspect`.
+- It must be valid UTF-8, at most 1024 bytes, without control characters (Unicode Cc), format characters (Cf), and line separators (U+2028, U+2029). A reader must reject other labels, since they could inject terminal escape codes into `whisper inspect` or make a label look like another one.
 - A label is only a claim by whoever created the file. Never use it to decide who signed a file.
 
 ## Keys
