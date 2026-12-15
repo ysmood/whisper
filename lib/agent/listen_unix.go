@@ -33,13 +33,23 @@ func dial(addr string) (net.Conn, error) {
 // The umask belongs to the whole process.
 var umaskLock sync.Mutex
 
-// Listen on the address, only the current user can connect to it.
-func Listen(addr string) (net.Listener, error) {
+// CheckAddr returns an error if the agent can't use the address.
+func CheckAddr(addr string) error {
 	if len(addr) >= maxSocketPath {
-		return nil, fmt.Errorf("the agent address is too long, the limit is %d bytes: %s", maxSocketPath-1, addr)
+		return fmt.Errorf("the agent address is too long, the limit is %d bytes: %s", maxSocketPath-1, addr)
 	}
 
-	err := os.MkdirAll(filepath.Dir(addr), 0o700)
+	return nil
+}
+
+// Listen on the address, only the current user can connect to it.
+func Listen(addr string) (net.Listener, error) {
+	err := CheckAddr(addr)
+	if err != nil {
+		return nil, err
+	}
+
+	err = os.MkdirAll(filepath.Dir(addr), 0o700)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create the directory of the agent: %w", err)
 	}

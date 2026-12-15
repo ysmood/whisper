@@ -31,8 +31,22 @@ func dial(addr string) (net.Conn, error) {
 	return winio.DialPipe(addr, nil)
 }
 
+// CheckAddr returns an error if the agent can't use the address.
+func CheckAddr(addr string) error {
+	if !strings.HasPrefix(addr, `\\.\pipe\`) {
+		return fmt.Errorf(`the agent address must start with \\.\pipe\ : %s`, addr)
+	}
+
+	return nil
+}
+
 // Listen on the address, only the current user can connect to it.
 func Listen(addr string) (net.Listener, error) {
+	err := CheckAddr(addr)
+	if err != nil {
+		return nil, err
+	}
+
 	if conn, err := dial(addr); err == nil {
 		_ = conn.Close()
 		return nil, ErrAlreadyRunning

@@ -112,4 +112,5 @@ If a command says `the file was created by whisper v1` or `it's from whisper v1`
 | `has no usable SSH key` | The GitHub user has no SSH key, or only unsupported ones such as `sk-` hardware keys. |
 | `can't sign as` | The private key of `--sign` isn't on this machine. |
 | `started by another version of whisper` | Run `whisper agent stop`, and ask the user to add the keys again. |
-| `the agent stopped right after it started` | Run `whisper agent serve` to see why, such as that `WHISPER_AGENT_ADDR` is too long. |
+| `the agent stopped right after it started` | Run `whisper agent serve` to see why. |
+| `the agent address is too long` | Set `WHISPER_AGENT_ADDR` to a shorter path. |

@@ -522,13 +522,17 @@ func TestAgent(t *testing.T) {
 	g.write("locked", g.key("ed25519_passphrase"))
 	g.write("locked.pub", g.key("ed25519_passphrase.pub"))
 	g.ok("encrypt", "a.txt", "-t", "locked.pub")
+	addr := os.Getenv(envAgentAddr)
 
 	g.Has(g.ok("agent", "status", "--json"), `"running": false`)
 	g.ok("agent", "stop")
 	g.fail(1, "whisper agent start", "agent", "remove")
 
 	g.ok("agent", "start")
-	defer func() { _, _, _ = g.run("agent", "stop") }()
+	g.Cleanup(func() {
+		t.Setenv(envAgentAddr, addr)
+		_, _, _ = g.run("agent", "stop")
+	})
 	g.ok("agent", "start")
 	g.fail(3, "not a recipient", "decrypt", "a.txt.wsp")
 
@@ -558,8 +562,9 @@ func TestAgent(t *testing.T) {
 	g.ok("agent", "remove")
 	g.Has(g.ok("agent", "status", "--json"), `"keys": []`)
 
-	if runtime.GOOS != "windows" {
-		t.Setenv(envAgentAddr, filepath.Join(g.dir, strings.Repeat("a", 100)))
-		g.fail(1, "whisper agent serve", "agent", "start")
-	}
+	// Stop it before the address changes.
+	g.ok("agent", "stop")
+
+	t.Setenv(envAgentAddr, filepath.Join(g.dir, strings.Repeat("a", 100)))
+	g.fail(1, "the agent address", "agent", "start")
 }

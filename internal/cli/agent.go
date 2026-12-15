@@ -130,9 +130,19 @@ func (a *App) agentStart(_ context.Context, cmd *cli.Command) error {
 }
 
 func (a *App) startAgent() error {
-	client := a.agentClient()
+	addr, err := agentAddr()
+	if err != nil {
+		return err
+	}
 
-	err := client.Ping()
+	err = agent.CheckAddr(addr)
+	if err != nil {
+		return err
+	}
+
+	client := agent.NewClient(addr)
+
+	err = client.Ping()
 	if err == nil {
 		return agent.ErrAlreadyRunning
 	}
