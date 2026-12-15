@@ -22,7 +22,6 @@
 package secure
 
 import (
-	"bytes"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -32,7 +31,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 
 	"github.com/ysmood/byframe/v4"
 	"github.com/ysmood/whisper/lib/piper"
@@ -40,6 +38,9 @@ import (
 )
 
 const AES_GUARD = 4
+
+// uncompressedPoint is the prefix of an uncompressed elliptic curve point.
+const uncompressedPoint = 4
 
 // Cipher to encrypt and decrypt data.
 // The cipher will generate a random AES secret, each public key will be used to encrypt the AES secret into a key.
@@ -159,13 +160,8 @@ func EncryptSharedSecret(sharedKey []byte, pub crypto.PublicKey) ([]byte, error)
 			return nil, fmt.Errorf("failed to encrypt AES key with shared secret: %w", err)
 		}
 
-		size := (key.Curve.Params().BitSize + 7) / 8
-
-		return bytes.Join([][]byte{
-			bigIntToBytes(ephemeral.X, size),
-			bigIntToBytes(ephemeral.Y, size),
-			encrypted,
-		}, nil), nil
+		// Skip the first byte, it's always the prefix of the uncompressed point format.
+		return append(prv.PublicKey().Bytes()[1:], encrypted...), nil
 
 	case ed25519.PublicKey:
 		ephemeralPub, ephemeralPrv, err := ed25519.GenerateKey(rand.Reader)
@@ -203,21 +199,16 @@ func DecryptSharedSecret(sharedKey []byte, prv crypto.PrivateKey) ([]byte, error
 	switch key := prv.(type) {
 	case *ecdsa.PrivateKey:
 		size := (key.PublicKey.Params().BitSize + 7) / 8
-		x, y, encrypted := sharedKey[:size], sharedKey[size:size*2], sharedKey[size*2:]
-		public := &ecdsa.PublicKey{
-			Curve: key.Curve,
-			X:     new(big.Int).SetBytes(x),
-			Y:     new(big.Int).SetBytes(y),
-		}
+		point, encrypted := sharedKey[:size*2], sharedKey[size*2:]
 
 		private, err := key.ECDH()
 		if err != nil {
 			return nil, fmt.Errorf("failed to convert ECDSA private key to ECDH: %w", err)
 		}
 
-		pub, err := public.ECDH()
+		pub, err := private.Curve().NewPublicKey(append([]byte{uncompressedPoint}, point...))
 		if err != nil {
-			return nil, fmt.Errorf("failed to convert ECDSA public key to ECDH: %w", err)
+			return nil, fmt.Errorf("failed to parse ephemeral ECDH public key: %w", err)
 		}
 
 		secret, err := private.ECDH(pub)

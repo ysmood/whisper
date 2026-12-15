@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
-	"math/big"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/hkdf"
@@ -126,10 +125,4 @@ func GenerateKeyFile(deterministic bool, comment, passphrase string) ([]byte, []
 	prvKeyBytes := pem.EncodeToMemory(prvKeyPem)
 
 	return prvKeyBytes, []byte(pubKeyString), nil
-}
-
-func bigIntToBytes(a *big.Int, padding int) []byte {
-	buf := make([]byte, padding)
-	copy(buf[padding-len(a.Bytes()):], a.Bytes())
-	return buf
 }
