@@ -263,7 +263,7 @@ func TestRecipients(t *testing.T) {
 	g.Err(err)
 
 	// The labels can't inject escape codes.
-	for _, label := range []string{"\x1b[2J", "a\nb", "a‮b", "\xff", strings.Repeat("a", 1025)} {
+	for _, label := range []string{"\x1b[2J", "a\nb", "a\u202eb", "\xff", strings.Repeat("a", 1025)} {
 		key.Label = label
 		_, err = whisper.EncryptBytes(nil, whisper.EncryptOptions{To: []whisper.PublicKey{key}})
 		g.Desc("%q", label).Err(err)
