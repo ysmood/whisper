@@ -8,8 +8,6 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/urfave/cli/v3 v3.15.2 h1:fF/lW0hE84/lkmMLTybIPj7RcGmlJ0zAkkw1UNBe02k=
 github.com/urfave/cli/v3 v3.15.2/go.mod h1:46u8vEChwARuHoD5yXzYNOFNgcle005IZDuzevnAdvo=
-github.com/ysmood/byframe/v4 v4.0.0 h1:ts3fNYjGSo83GRwb9M+z/YbzUYQSBruHPaE73962Lj0=
-github.com/ysmood/byframe/v4 v4.0.0/go.mod h1:hwg4L+koyIO2N72pWBjGaX3TkyDMokjiN18AC5RAviQ=
 github.com/ysmood/gop v0.4.2 h1:KtW1/RugapWs1iW9ynQdk52BK6TWdP9zC0qDOhW8EDE=
 github.com/ysmood/gop v0.4.2/go.mod h1:K4LAB/BdLArknXrVSy+DyXcfb8P85JwAtwYM8zlb0mU=
 github.com/ysmood/got v0.43.0 h1:bcHlKg+qnhFz5JxNZ+j4fIfxxB8WWjTh6qdqeS8FfZw=

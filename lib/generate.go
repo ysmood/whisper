@@ -3,14 +3,12 @@ package whisper
 import (
 	"crypto"
 	"crypto/ed25519"
-	"crypto/hkdf"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/pem"
 	"errors"
 	"fmt"
 
-	"golang.org/x/crypto/argon2"
+	"github.com/ysmood/whisper/v2/internal/deterministic"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -50,20 +48,12 @@ func DeterministicKey(passphrase string) (*PrivateKey, error) {
 		return nil, err
 	}
 
-	return deriveDeterministicKey(passphrase)
-}
-
-// The derivation can't change, or people will lose their keys.
-func deriveDeterministicKey(passphrase string) (*PrivateKey, error) {
-	salt := sha256.Sum256([]byte(passphrase))
-	derived := argon2.IDKey([]byte(passphrase), salt[:], 1, 64*1024, 4, 32)
-
-	seed, err := hkdf.Key(sha256.New, derived, nil, "", ed25519.SeedSize)
+	key, err := deterministic.Key(passphrase)
 	if err != nil {
-		return nil, fmt.Errorf("failed to derive the key: %w", err)
+		return nil, err
 	}
 
-	return NewPrivateKey(ed25519.NewKeyFromSeed(seed))
+	return NewPrivateKey(key)
 }
 
 // GenerateOptions for [GenerateKey].

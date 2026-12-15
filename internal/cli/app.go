@@ -120,6 +120,7 @@ func (a *App) command() *cli.Command {
 			a.vaultCommand(),
 			a.keyCommand(),
 			a.agentCommand(),
+			a.migrateCommand(),
 			{
 				Name:  "version",
 				Usage: "Print the version",

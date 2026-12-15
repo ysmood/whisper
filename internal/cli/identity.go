@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ysmood/whisper/v2/internal/deterministic"
 	whisper "github.com/ysmood/whisper/v2/lib"
 	"github.com/ysmood/whisper/v2/lib/agent"
 )
@@ -23,6 +24,9 @@ type identityFinder struct {
 
 	// noAgent is for the jobs that the agent can't do.
 	noAgent bool
+
+	// allowWeakKey allows a deterministic key that v1 allowed.
+	allowWeakKey bool
 
 	unlocked map[string]*whisper.PrivateKey
 
@@ -69,7 +73,18 @@ func (f *identityFinder) find(match func(key whisper.PublicKey) bool) (whisper.I
 
 func (f *identityFinder) fromEnv(match func(key whisper.PublicKey) bool) (whisper.Identity, error) {
 	if passphrase := os.Getenv(envDTMKey); passphrase != "" {
-		key, err := f.cached(envDTMKey, func() (*whisper.PrivateKey, error) { return whisper.DeterministicKey(passphrase) })
+		key, err := f.cached(envDTMKey, func() (*whisper.PrivateKey, error) {
+			if !f.allowWeakKey {
+				return whisper.DeterministicKey(passphrase)
+			}
+
+			raw, err := deterministic.Key(passphrase)
+			if err != nil {
+				return nil, err
+			}
+
+			return whisper.NewPrivateKey(raw)
+		})
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", envDTMKey, err)
 		}

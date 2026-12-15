@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ysmood/whisper/main/batch_schema.json",
+  "groups": {
+    "$backend": ["keys/ed25519.pub", "keys/rsa.pub"]
+  },
+  "files": {
+    "secrets": ["$backend"],
+    "db.txt": ["keys/p256.pub"]
+  },
+  "excludeFiles": ["secrets/tmp"],
+  "outDir": "vault"
+}

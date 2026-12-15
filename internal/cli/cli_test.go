@@ -79,8 +79,8 @@ func (g *T) key(name string) string { return g.Read(filepath.Join(testdata, name
 
 // ssh adds a key to ~/.ssh .
 func (g *T) ssh(name string) {
-	g.write("home/.ssh/"+name, g.key(name))
-	g.write("home/.ssh/"+name+".pub", g.key(name+".pub"))
+	g.write(filepath.Join(g.dir, "home", ".ssh", name), g.key(name))
+	g.write(filepath.Join(g.dir, "home", ".ssh", name+".pub"), g.key(name+".pub"))
 }
 
 func (g *T) write(path, content string) {
