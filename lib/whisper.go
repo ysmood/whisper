@@ -1,230 +1,276 @@
 package whisper
 
 import (
+	"bufio"
+	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
-	"github.com/ysmood/whisper/lib/piper"
-	"github.com/ysmood/whisper/lib/secure"
+	"github.com/klauspost/compress/zstd"
 )
 
-const (
-	APIVersion        = "v0.10.0"
-	WireFormatVersion = byte(10)
-)
+// The limit protects the reader from using too much memory.
+const maxWindowSize = 8 << 20
 
-type PrivateKey struct {
-	Data []byte
+// EncryptOptions for [Encrypt].
+type EncryptOptions struct {
+	// To is who can decrypt the data. It can't be empty. The duplicates are ignored.
+	To []PublicKey
 
-	// Passphrase is used to decrypt the [PrivateKey.Data]
-	Passphrase string
+	// Signer is optional.
+	Signer Identity
+
+	// SignerLabel says who the signer is, such as "@jack". It's public.
+	SignerLabel string
+
+	// NoCompress turns off the compression.
+	NoCompress bool
 }
 
-type PublicKey struct {
-	Data []byte
-
-	Meta PublicKeyMeta
-}
-
-type PublicKeyMeta struct {
-	// A public ID for the public key, it can be a https url or github id.
-	ID string
-
-	// Uses to select the specific key in the URL file.
-	// The line contains the Selector substring will be selected.
-	Selector string
-}
-
-func NewPublicKeyMeta(m string) PublicKeyMeta {
-	i := strings.LastIndex(strings.TrimPrefix(m, "https://"), ":")
-
-	if i == -1 {
-		return PublicKeyMeta{ID: m}
+// Encrypt returns a writer that encrypts the data written to it and writes the result to the dst.
+// The result is only complete after the writer is closed without an error. It doesn't close the dst.
+func Encrypt(dst io.Writer, opts EncryptOptions) (io.WriteCloser, error) {
+	to := uniqueKeys(opts.To)
+	if len(to) == 0 {
+		return nil, ErrNoRecipients
 	}
 
-	return PublicKeyMeta{
-		ID:       m[:i],
-		Selector: m[i+1:],
-	}
-}
+	var signer *Signer
 
-func (k PublicKeyMeta) String() string {
-	list := []string{k.ID}
-	if k.Selector != "" {
-		list = append(list, k.Selector)
-	}
-	return strings.Join(list, ":")
-}
-
-var ErrPubKeyNotFound = errors.New("public key not found")
-
-// Select the line in Data contains the Selector.
-func (k PublicKey) Select() ([]byte, error) {
-	for _, l := range splitIntoLines(k.Data) {
-		if strings.Contains(l, k.Meta.Selector) {
-			return []byte(l), nil
-		}
+	if opts.Signer != nil {
+		key := opts.Signer.PublicKey()
+		signer = &Signer{key.Type(), key.ID(), opts.SignerLabel, key.SignatureSize()}
 	}
 
-	return nil, fmt.Errorf("%w: \"%v\"", ErrPubKeyNotFound, k.Meta.String())
-}
+	fileKey := make([]byte, fileKeySize)
+	_, _ = rand.Read(fileKey) // It never returns an error.
 
-type Config struct {
-	// Zstd compression level. 0 means no compression.
-	CompressionLevel int
-
-	// For data decryption and signature signing.
-	Private *PrivateKey
-
-	// For signature checking and meta data prefixing.
-	Sign *PublicKey
-
-	// For data encryption of different recipients.
-	// If the list is empty, it will be a decryption process.
-	Public []PublicKey
-}
-
-func (c Config) IsDecryption() bool {
-	return len(c.Public) == 0
-}
-
-// Whisper is a data encryption and decryption file format.
-// The whisper file extension is ".wsp".
-type Whisper struct {
-	conf Config
-}
-
-// New encoder and decoder pair.
-// The encoding process:
-//
-//	data -> compress -> cipher -> sign -> meta
-//
-// The sign, compress are optional.
-//
-// Decoding is the reverse as the encoding.
-// It will still decode the whole data even the signature check fails, it will return [secure.ErrSignNotMatch] error.
-func New(conf Config) *Whisper {
-	return &Whisper{conf}
-}
-
-var ErrNoPrivateKey = errors.New("no private key")
-
-var ErrPubPrvNotMatch = errors.New("public and private key not match")
-
-// Encoder encrypt data stream to the out as whisper file format.
-func (w *Whisper) Encoder(out io.Writer) (io.WriteCloser, error) {
-	pipeline := []piper.EncodeDecoder{}
-
-	// zstd
-	if w.conf.CompressionLevel != 0 {
-		pipeline = append(pipeline, &piper.Zstd{Level: w.conf.CompressionLevel})
-	}
-
-	// cipher
-	{
-		publicKeys, err := selectPublicKeys(w.conf.Public)
-		if err != nil {
-			return nil, fmt.Errorf("failed to select public keys: %w", err)
-		}
-
-		var prv PrivateKey
-		if w.conf.Private != nil {
-			prv = *w.conf.Private
-		}
-
-		cipher, err := secure.NewCipherBytes(prv.Data, prv.Passphrase, 0, publicKeys...)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create cipher: %w", err)
-		}
-
-		pipeline = append(pipeline, cipher)
-	}
-
-	// sign
-	if w.conf.Sign != nil {
-		if w.conf.Private == nil {
-			return nil, ErrNoPrivateKey
-		}
-
-		belongs, err := secure.Belongs(w.conf.Sign.Data, w.conf.Private.Data, w.conf.Private.Passphrase)
-		if err != nil {
-			return nil, fmt.Errorf("failed to check if public key belongs to private key: %w", err)
-		}
-
-		if !belongs {
-			return nil, ErrPubPrvNotMatch
-		}
-
-		sign, err := secure.NewSignerBytes(w.conf.Private.Data, w.conf.Private.Passphrase)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create signer: %w", err)
-		}
-
-		pipeline = append(pipeline, sign)
-	}
-
-	// meta
-	err := w.conf.EncodeMeta(out)
+	header, err := newHeader(fileKey, !opts.NoCompress, signer, to)
 	if err != nil {
-		return nil, fmt.Errorf("failed to encode metadata: %w", err)
+		return nil, err
 	}
 
-	return piper.Join(pipeline...).Encoder(out)
+	aead, err := newAEAD(fileKey)
+	if err != nil {
+		return nil, err
+	}
+
+	encoded := header.Bytes()
+
+	_, err = dst.Write(encoded)
+	if err != nil {
+		return nil, fmt.Errorf("failed to write the header: %w", err)
+	}
+
+	chunks := &chunkWriter{
+		dst:        dst,
+		aead:       aead,
+		signer:     opts.Signer,
+		headerHash: sha256.Sum256(encoded),
+		buf:        make([]byte, 0, chunkSize),
+	}
+
+	if opts.NoCompress {
+		return chunks, nil
+	}
+
+	compressor, err := zstd.NewWriter(chunks, zstd.WithWindowSize(maxWindowSize), zstd.WithZeroFrames(true))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create the compressor: %w", err)
+	}
+
+	return &compressWriter{compressor, chunks}, nil
 }
 
-// Decoder decrypt data stream from the in as whisper file format.
-func (w *Whisper) Decoder(in io.Reader) (io.ReadCloser, error) {
-	pipeline := []piper.EncodeDecoder{}
+type compressWriter struct {
+	*zstd.Encoder
 
-	meta, err := DecodeMeta(in)
+	chunks *chunkWriter
+}
+
+func (w *compressWriter) Close() error {
+	err := w.Encoder.Close()
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode metadata: %w", err)
+		return fmt.Errorf("failed to compress: %w", err)
 	}
 
-	// zstd
-	if meta.Compress {
-		pipeline = append(pipeline, &piper.Zstd{})
-	}
+	return w.chunks.Close()
+}
 
-	// cipher
-	{
-		if w.conf.Private == nil {
-			return nil, ErrNoPrivateKey
+func uniqueKeys(keys []PublicKey) []PublicKey {
+	seen := map[string]struct{}{}
+	unique := []PublicKey{}
+
+	for _, key := range keys {
+		if _, has := seen[string(key.wire)]; !has {
+			seen[string(key.wire)] = struct{}{}
+			unique = append(unique, key)
 		}
+	}
 
-		index, err := meta.GetIndex(*w.conf.Private)
+	return unique
+}
+
+// DecryptOptions for [Decrypt].
+type DecryptOptions struct {
+	// Identity to decrypt the data.
+	Identity Identity
+
+	// From is who must have signed the data. It's one of the keys, such as all the keys of a GitHub user.
+	// If it's empty, the signature isn't verified.
+	From []PublicKey
+}
+
+// Reader of the decrypted data.
+//
+// It only returns data that is verified, but a problem in a later part of the file, such as that it was cut short,
+// is found after the previous parts are returned. So the data is only complete when Read returns [io.EOF].
+type Reader struct {
+	header *Header
+	chunks *chunkReader
+	data   io.Reader
+	close  func()
+}
+
+// Decrypt returns a reader of the decrypted data. It doesn't close the src.
+func Decrypt(src io.Reader, opts DecryptOptions) (*Reader, error) {
+	header, err := ReadHeader(src)
+	if err != nil {
+		return nil, err
+	}
+
+	return header.Decrypt(src, opts)
+}
+
+// Decrypt the payload. Use it instead of [Decrypt] to choose the identity based on the header.
+func (h *Header) Decrypt(payload io.Reader, opts DecryptOptions) (*Reader, error) {
+	if opts.Identity == nil {
+		return nil, errors.New("no private key to decrypt with")
+	}
+
+	fileKey, err := opts.Identity.Unwrap(h)
+	if err != nil {
+		return nil, err
+	}
+
+	// The identity can be remote, don't rely on it to check the header.
+	if !h.verifyMAC(fileKey) {
+		return nil, corrupted("the header is invalid")
+	}
+
+	chunks := &chunkReader{
+		src:        bufio.NewReaderSize(payload, 4096),
+		headerHash: sha256.Sum256(h.Bytes()),
+	}
+
+	if h.Signer != nil {
+		chunks.sigSize = h.Signer.SignatureSize
+	}
+
+	if len(opts.From) > 0 {
+		chunks.signer, err = h.findSigner(opts.From)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get recipient index: %w", err)
+			return nil, err
 		}
-
-		cipher, err := secure.NewCipherBytes(w.conf.Private.Data, w.conf.Private.Passphrase, index)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create cipher for decryption: %w", err)
-		}
-
-		pipeline = append(pipeline, cipher)
 	}
 
-	// sign
-	if meta.Sign {
-		keys := [][]byte{}
-		if w.conf.Sign != nil {
-			key, err := w.conf.Sign.Select()
-			if err != nil {
-				return nil, fmt.Errorf("failed to select sign key: %w", err)
-			}
-			keys = append(keys, key)
-		}
-
-		sign, err := secure.NewSignerBytes(nil, "", keys...)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create signer for verification: %w", err)
-		}
-
-		pipeline = append(pipeline, sign)
+	chunks.aead, err = newAEAD(fileKey)
+	if err != nil {
+		return nil, err
 	}
 
-	return piper.Join(pipeline...).Decoder(in)
+	reader := &Reader{header: h, chunks: chunks, data: chunks, close: func() {}}
+
+	if h.Compressed {
+		// Without the concurrency it doesn't read ahead, so the errors are returned in order.
+		decompressor, err := zstd.NewReader(chunks, zstd.WithDecoderMaxWindow(maxWindowSize), zstd.WithDecoderConcurrency(1))
+		if err != nil {
+			return nil, fmt.Errorf("failed to create the decompressor: %w", err)
+		}
+
+		reader.data, reader.close = decompressor, decompressor.Close
+	}
+
+	return reader, nil
+}
+
+func (h *Header) findSigner(from []PublicKey) (*PublicKey, error) {
+	if h.Signer == nil {
+		return nil, fmt.Errorf("%w: it has no signature", ErrSignature)
+	}
+
+	for _, key := range from {
+		if h.Signer.Type == key.Type() && h.Signer.ID == key.ID() && h.Signer.SignatureSize == key.SignatureSize() {
+			return &key, nil
+		}
+	}
+
+	return nil, ErrSignature
+}
+
+// Header of the file. It's verified, but if [DecryptOptions.From] is empty, the signer isn't.
+func (r *Reader) Header() *Header { return r.header }
+
+func (r *Reader) Read(p []byte) (int, error) {
+	n, err := r.data.Read(p)
+	if err == nil {
+		return n, nil
+	}
+
+	// The error from the chunks is the cause of the error from the decompressor.
+	if r.chunks.err != nil && !errors.Is(r.chunks.err, io.EOF) {
+		return n, r.chunks.err
+	}
+
+	if errors.Is(err, io.EOF) {
+		if !r.chunks.last || len(r.chunks.buf) > 0 {
+			return n, corrupted("unexpected data at the end")
+		}
+
+		return n, io.EOF
+	}
+
+	return n, corrupted("failed to decompress: %v", err)
+}
+
+// Close releases the resources, it doesn't close the src.
+func (r *Reader) Close() error {
+	r.close()
+	return nil
+}
+
+// EncryptBytes is a shortcut of [Encrypt].
+func EncryptBytes(data []byte, opts EncryptOptions) ([]byte, error) {
+	buf := &bytes.Buffer{}
+
+	w, err := Encrypt(buf, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = w.Write(data)
+	if err != nil {
+		return nil, err
+	}
+
+	err = w.Close()
+	if err != nil {
+		return nil, err
+	}
+
+	return buf.Bytes(), nil
+}
+
+// DecryptBytes is a shortcut of [Decrypt].
+func DecryptBytes(data []byte, opts DecryptOptions) ([]byte, error) {
+	r, err := Decrypt(bytes.NewReader(data), opts)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+
+	return io.ReadAll(r)
 }

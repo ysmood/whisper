@@ -1,13 +1,20 @@
 {
   "words": [
-    "byframe",
+    "Argon",
     "DACL",
+    "DHKEM",
+    "ECDH",
     "errgroup",
     "filippo",
+    "hkdf",
+    "HPKE",
+    "OAEP",
     "SDDL",
     "smood",
+    "urfave",
     "winio",
-    "ysmood"
+    "ysmood",
+    "zstd"
   ],
   "ignorePaths": [
     "go.sum"

@@ -2,3 +2,4 @@
 *.txt
 *.wsp
 tmp/
+!**/testdata/**

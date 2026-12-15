@@ -1,200 +1,201 @@
-# Overview
+# Whisper
 
-A simple lib to encrypt, decrypt data with [Public-key cryptography](https://en.wikipedia.org/wiki/Public-key_cryptography).
-Now [ED25519](https://en.wikipedia.org/wiki/EdDSA#Ed25519), [ECDSA](https://en.wikipedia.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm),
-and [RSA](<https://en.wikipedia.org/wiki/RSA_(cryptosystem)>) are supported.
+Encrypt files for people by their SSH or GitHub keys.
 
-Features:
+- Uses the SSH keys that people already have. With GitHub you only need to know their user name.
+- Supports [Ed25519](https://en.wikipedia.org/wiki/EdDSA#Ed25519), [ECDSA](https://en.wikipedia.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm), and [RSA](<https://en.wikipedia.org/wiki/RSA_(cryptosystem)>) keys.
+- Detects every change to an encrypted file, and optionally verifies who signed it.
+- Manages the secrets of a team in a git repository.
+- Has an agent that keeps your private keys unlocked, so you enter a passphrase once.
+- Streams large files, and compresses them.
 
-- Use the existing ssh key pairs and github public key url, no need to generate new key pair.
-- Auto find the right key to decrypt.
-- Encrypt data for multiple recipients.
-- [ssh-agent](https://en.wikipedia.org/wiki/Ssh-agent) like server to cache the private key passphrase.
-- Optional signing for integrity check.
-- Lower overhead and small wire format.
-- Streamlined design for large file encryption.
+Upgrading from v0.13 or older? See the [migration guide](docs/migration.md).
 
-## CLI tool
+## Installation
 
-### Installation
-
-Use it as [lib](https://pkg.go.dev/github.com/ysmood/whisper/lib) or CLI tool.
-
-Go to the [release page](https://github.com/ysmood/whisper/releases) to download the CLI binary.
-
-If you have golang installed:
+Download the binary from the [release page](https://github.com/ysmood/whisper/releases), or use Go:
 
 ```bash
 go install github.com/ysmood/whisper@latest
 ```
 
-### AI agent skill
+Run `whisper completion --help` to enable the shell completion.
 
-If you use an AI coding agent, install the [whisper-cli](skills/whisper-cli/SKILL.md) skill so the agent knows how to use the CLI correctly.
-The skill follows the [Agent Skills](https://agentskills.io) format.
-For example, to install it for [Claude Code](https://claude.com/claude-code):
+If you use an AI coding agent, install the [whisper-cli](skills/whisper-cli/SKILL.md) skill, which follows the [Agent Skills](https://agentskills.io) format. For example, for [Claude Code](https://claude.com/claude-code):
 
 ```bash
 git clone --depth 1 https://github.com/ysmood/whisper.git /tmp/whisper
 cp -r /tmp/whisper/skills/whisper-cli ~/.claude/skills/
 ```
 
-### Encrypt and decrypt with local keys
-
-Here is a simple example to encrypt and decrypt for yourself. The encrypted data can only be decrypted by your private key.
+## Encrypt and decrypt
 
 ```bash
-# Skip this if already have a key pair.
-whisper -gen-key ~/.ssh/id_ed25519
+# Encrypt for the GitHub user jack. It writes secret.txt.wsp .
+whisper encrypt secret.txt --to @jack
 
-echo 'hello world!' > hello.txt
+# Jack decrypts it. The right private key is found automatically.
+whisper decrypt secret.txt.wsp                  # prints to stdout
+whisper decrypt secret.txt.wsp -o secret.txt    # writes a file
 
-# Encrypt file hello.txt to a whisper file hello.wsp .
-# It will auto start a agent server to cache the passphrase so you don't have to retype it.
-whisper -e='~/.ssh/id_ed25519.pub' hello.txt > hello.wsp
+# Encrypt for several people. Each one of them can decrypt it.
+whisper encrypt secret.txt --to @jack --to @tim --to ~/.ssh/id_ed25519.pub
 
-# Decrypt file encrypted to stdout.
-whisper hello.wsp
-# hello world!
+# Pipes work too.
+tar c folder | whisper encrypt --to @jack > folder.tar.wsp
+whisper decrypt folder.tar.wsp | tar x
 
-# Piping is also supported.
-cat hello.txt | whisper -e='~/.ssh/id_ed25519.pub' > hello.wsp
-cat hello.wsp | whisper
+# Base64, such as to paste it into a chat. It's detected when you decrypt it.
+echo 'hello' | whisper encrypt --to @jack --base64
+
+# Show who can decrypt a file.
+whisper inspect secret.txt.wsp
 ```
 
-### Encrypt and decrypt with remote keys
+Include yourself with `--to` if you want to read the encrypted file later.
 
-You can also use a url for a remote public key file.
-Here we use my public key on github to encrypt the data.
-Github generally exposes your public key file at `@https://github.com/{YOUR_ID}.keys`.
+### Keys
+
+Every option that takes a `KEY` accepts:
+
+| Key | Meaning |
+| --- | --- |
+| `path/to/key.pub` | A public key file, or an `authorized_keys` file |
+| `@jack` | All the SSH keys of the GitHub user jack |
+| `@jack:ed25519` | Only the ones whose line contains `ed25519` |
+| `@https://host/x.keys` | The keys at a URL, such as `@https://gitlab.com/jack.keys` |
+| `@https://host/x.keys#ed25519` | Only the ones whose line contains `ed25519` |
 
 ```bash
-# For github, you can use the user id directly.
-# Here the user id is 'ysmood'.
-whisper -e='@ysmood' hello.txt > hello.wsp
-
-# For other sites you can use the full url.
-whisper -e='@https://gitlab.com/jack.keys' hello.txt > hello.wsp
-
-# A authorized_keys file may contain several keys,
-# you can add a suffix to select a specific key to encrypt.
-# 'ed25519' is the substring of the key we want to use.
-whisper -e='@ysmood:ed25519' hello.txt > hello.wsp
-
-# Encrypt content for multiple recipients, such as Jack and Tim.
-whisper -e='@jack' -e='@tim' hello.txt > hello.wsp
-
-# Decrypt on Jack's machine, the machine has Jack's private key.
-whisper hello.wsp
-
-# To sign and encrypt the data, you can use the `-s` flag.
-whisper -s='@ysmood' -e='@jack' hello.txt > hello.wsp
-
-# Print the meta data of the whisper file to see who is the sender.
-whisper -m hello.wsp
-
-# To verify the signature and decrypt the data.
-# If -s flag is not provided, it will only decrypt the data.
-whisper -s='@ysmood' hello.wsp
+whisper key show @jack      # the keys of jack
+whisper key list            # your keys
+whisper key refresh @jack   # remote keys are cached for 24 hours, fetch them now
 ```
 
-The input can also be file url.
+To create a key, use `ssh-keygen` or `whisper key generate ~/.ssh/id_ed25519`.
 
-### Batch encryption and decryption files
+With `--deterministic` the key is derived from its passphrase, so you can create the same key again on any device without a backup. The public key is public, so anyone can try to guess the passphrase. Use random characters or at least 5 random words. Whisper rejects the ones with obvious patterns, but it can't detect everything that is easy to guess.
 
-Create a json file `whisper.json` with the content:
+## Sign and verify
+
+Anyone can encrypt a file for you. To know who it's from, it must be signed:
+
+```bash
+whisper encrypt report.pdf --to @jack --sign @your-id
+whisper decrypt report.pdf.wsp --from @your-id -o report.pdf
+```
+
+`--from` fails if the file isn't signed by that key. Without `--from` the signer isn't verified, and what `whisper inspect` shows is only a claim.
+
+## Agent
+
+```bash
+whisper agent add ~/.ssh/id_ed25519   # enter the passphrase once
+whisper agent status
+whisper agent remove                  # forget all the keys
+whisper agent stop
+```
+
+A private key never leaves the agent. The other commands send it work, such as to unlock the key of a file, and get the result back. The keys stay in memory until you remove them, or the agent stops.
+
+Any program that runs as your user can ask the agent to decrypt or sign while a key is loaded, but it can't copy the key.
+
+## Vault: the secrets of a team
+
+A vault is a folder of encrypted files that you can commit to git. Create a `whisper.json` that says who can read what:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/ysmood/whisper/main/batch_schema.json",
+  "$schema": "https://raw.githubusercontent.com/ysmood/whisper/main/vault_schema.json",
+  "version": 2,
   "files": {
     "secrets/backend": ["@jack"],
     "secrets/db.txt": ["@tom"]
-  },
-  "outDir": "vault"
+  }
 }
 ```
 
-Then run:
-
 ```bash
-whisper -be whisper.json
+whisper vault encrypt    # encrypt what is new or changed into ./vault
+whisper vault decrypt    # decrypt what you can read to the original paths
+whisper vault status     # show what is out of date, for CI the exit code is 5
 ```
 
-It will encrypt the files in folder `secrets/backend` for Jack and encrypt file `secrets/db.txt` for Tom,
-they will be saved to folder `vault`.
+Add the original files to `.gitignore`, and commit the `vault` folder. `encrypt` and `status` need no private key.
 
-To skip unchanged files, a `.digest` file is saved next to each encrypted file.
-If your secrets are short and guessable, set the `WHISPER_SALT` env var to a secret value when encrypting,
-so the digests can't be brute-forced:
+All the options:
 
-```bash
-WHISPER_SALT=my-secret-salt whisper -be whisper.json
+```jsonc
+{
+  "version": 2,
+  "groups": {
+    "$frontend": ["@mike", "@tim"],
+    "$backend": ["$frontend", "@jack"] // a group can include other groups
+  },
+  "admins": ["@ci-robot"], // they can decrypt all the files
+  "files": {
+    "secrets/backend": ["$backend"], // the path can be a folder
+    "secrets/frontend": ["$frontend", "@tom"],
+    "secrets/frontend/mongo": ["@joy"] // joy is added to the members of the folder
+  },
+  "exclude": ["secrets/backend/tmp", "**/*.bak"], // ignore these files in the folders
+  "outDir": "vault", // the default
+  "lockFile": "vault/whisper.lock" // optional, see below
+}
 ```
 
-For a valid `.env` file, such as `test.env`, the `.digest` file is text.
-It mirrors the `.env` file line by line, with every value replaced by a short hash, salted by `WHISPER_SALT` if it's set,
-so a diff of it shows which lines changed without exposing the values.
-The last line is the digest of the whole file:
+**Removing someone** only affects new versions of the files. They can still read the old ones in the git history, so change the secrets too. `whisper vault encrypt --prune` deletes the encrypted files that the config doesn't cover anymore.
+
+### Digests and the salt
+
+Each encrypted file has a `.digest` file next to it. It's how whisper knows what changed without decrypting anything. For a `.env` file it also has a short hash of each value, so a diff shows which lines changed:
 
 ```txt
 DB_PASS=0cab3f4dfc77717f
 PORT=10257252913febcf
-# digest: 76d12f389c9c8018972ed2d71e213216dbb733267b012c07abebeefb961074fd
+# digest: hmac-sha256:76d12f389c9c8018972ed2d71e213216dbb733267b012c07abebeefb961074fd
 ```
 
-To decrypt in batch, run:
+Short secrets can be guessed from their hashes. To prevent it, set the env var `WHISPER_SALT` to a secret value that everyone who encrypts uses:
 
 ```bash
-whisper -bd whisper.json
+WHISPER_SALT=my-secret-salt whisper vault encrypt
 ```
 
-Or you can decrypt a single file directly:
+### Lock file
 
-```bash
-whisper vault/secrets/db.txt.wsp
+By default, when someone changes their GitHub keys, the next `vault encrypt` uses the new ones. If someone takes over a GitHub account, that includes their keys.
+
+To review key changes first, set `lockFile` in the config. The keys are then recorded in that file, and only change when you run `whisper vault update-keys`.
+
+## Environment variables
+
+| Name | Meaning |
+| --- | --- |
+| `WHISPER_KEY_PATH` | The default of `--key`, the path of your private key |
+| `WHISPER_KEY` | The content of a private key, such as for CI |
+| `WHISPER_PASSPHRASE` | The passphrase of the private key |
+| `WHISPER_DTM_KEY` | The passphrase of a deterministic key |
+| `WHISPER_SALT` | The salt of the digests in a vault |
+| `WHISPER_AGENT_ADDR` | The socket path of the agent, or the pipe name on Windows |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Any other error |
+| 2 | Wrong usage |
+| 3 | You aren't a recipient |
+| 4 | The file is corrupted, was tampered with, or isn't signed by the `--from` key |
+| 5 | `vault status` found something out of date |
+
+When you decrypt a large file to stdout, the first part can be printed before whisper finds out that the file was cut short. Check the exit code, or use `-o`, which never leaves a partial file.
+
+## Library
+
+```go
+import whisper "github.com/ysmood/whisper/lib"
 ```
 
-If you have a lot of members to manage, the batch config file supports grouping,
-the `$` prefix means a group name:
-
-```jsonc
-{
-  "$schema": "https://raw.githubusercontent.com/ysmood/whisper/main/batch_schema.json",
-  "groups": {
-    "$frontend": ["@mike", "@tim"],
-    "$backend": ["$frontend", "@jack"] // group reference can be recursive
-  },
-  "admins": ["@ci-robot"], // the users who can decrypt all the files
-  "files": {
-    "secrets/backend": ["$backend"], // the path can be a directory secrets/backend
-    "secrets/frontend": ["$frontend", "@tom"],
-    "secrets/frontend/mongo": ["@joy"] // add the user to the file that is already set by previous line
-  },
-  "excludeFiles": ["secrets/backend/tmp"],
-  "outDir": "vault"
-}
-```
-
-### Agent and cache
-
-The agent server is for caching the private key passphrase, so you don't have to retype it every time.
-To start the agent server, run:
-
-```bash
-# Add the key to the agent.
-whisper -add ~/.ssh/id_ed25519
-```
-
-To remove the key from the agent, run:
-
-```bash
-whisper -clear-cache
-```
-
-### Deterministic private key generation
-
-When using the `-gen-key` flag, it will ask you whether to generate a deterministic key or not,
-if you enter `yes`, the key will be generated based on the passphrase itself,
-so that you can regenerate the same private key on any device as long as you remember the passphrase.
-This is useful if you don't want to backup the key, but it's less secure than random key, you must use a strong passphrase.
+See the [package doc](https://pkg.go.dev/github.com/ysmood/whisper/lib). The vault is in [lib/vault](https://pkg.go.dev/github.com/ysmood/whisper/lib/vault), and the agent is in [lib/agent](https://pkg.go.dev/github.com/ysmood/whisper/lib/agent). The file format is described in [docs/format.md](docs/format.md).
