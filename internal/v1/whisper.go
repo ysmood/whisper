@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/ysmood/whisper/lib/piper"
-	"github.com/ysmood/whisper/lib/secure"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/secure"
 )
 
 const (

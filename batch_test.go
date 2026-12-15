@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/lib"
+	whisper "github.com/ysmood/whisper/v2/internal/v1"
 )
 
 func TestBatchGroups(t *testing.T) {

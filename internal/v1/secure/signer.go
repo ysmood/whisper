@@ -13,7 +13,7 @@ import (
 	"io"
 
 	"github.com/ysmood/byframe/v4"
-	"github.com/ysmood/whisper/lib/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
 )
 
 type Signer struct {

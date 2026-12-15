@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	"github.com/ysmood/whisper/lib/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
 )
 
 func TestEncodings(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/ysmood/got"
-	whisper "github.com/ysmood/whisper/lib"
-	"github.com/ysmood/whisper/lib/secure"
+	whisper "github.com/ysmood/whisper/v2/internal/v1"
+	"github.com/ysmood/whisper/v2/internal/v1/secure"
 )
 
 func TestAgentVersionMatch(t *testing.T) {

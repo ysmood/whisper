@@ -11,8 +11,8 @@ import (
 	"sync"
 
 	"github.com/ysmood/byframe/v4"
-	"github.com/ysmood/whisper/lib/piper"
-	"github.com/ysmood/whisper/lib/secure"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/secure"
 	"golang.org/x/crypto/ssh"
 )
 

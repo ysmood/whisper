@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/ysmood/byframe/v4"
-	"github.com/ysmood/whisper/lib/secure"
+	"github.com/ysmood/whisper/v2/internal/v1/secure"
 )
 
 type MetaFlag byte

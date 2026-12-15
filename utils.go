@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ysmood/whisper/lib/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
 	"golang.org/x/term"
 )
 

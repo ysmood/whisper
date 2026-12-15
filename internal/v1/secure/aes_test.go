@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/ysmood/got"
-	"github.com/ysmood/whisper/lib/secure"
+	"github.com/ysmood/whisper/v2/internal/v1/secure"
 )
 
 func TestAESCipher(t *testing.T) {

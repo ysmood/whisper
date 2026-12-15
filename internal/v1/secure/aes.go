@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ysmood/whisper/lib/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
 )
 
 func EncryptAES(key, data []byte, guard int) ([]byte, error) {

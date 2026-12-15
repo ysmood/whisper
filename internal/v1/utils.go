@@ -14,8 +14,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/ysmood/whisper/lib/piper"
-	"github.com/ysmood/whisper/lib/secure"
+	"github.com/ysmood/whisper/v2/internal/v1/piper"
+	"github.com/ysmood/whisper/v2/internal/v1/secure"
 )
 
 func (w *Whisper) Handle(input io.ReadCloser, output io.WriteCloser) error {
