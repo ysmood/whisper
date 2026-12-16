@@ -39,6 +39,8 @@ func (e *hintError) Unwrap() error { return e.error }
 
 var errOutOfDate = errors.New("the vault is out of date")
 
+var errMismatch = errors.New("the digests don't match the encrypted files")
+
 func exitCodeOf(err error) int {
 	var usage *usageError
 
@@ -46,7 +48,7 @@ func exitCodeOf(err error) int {
 	case errors.As(err, &usage):
 		return exitUsage
 	// A broken file is more important than the ones that are for others.
-	case errors.Is(err, whisper.ErrCorrupted), errors.Is(err, whisper.ErrSignature):
+	case errors.Is(err, whisper.ErrCorrupted), errors.Is(err, whisper.ErrSignature), errors.Is(err, errMismatch):
 		return exitInvalid
 	case errors.Is(err, whisper.ErrNotRecipient):
 		return exitNotRecipient
@@ -82,6 +84,8 @@ func hintOf(err error) string {
 		return "Use --force to overwrite them."
 	case errors.Is(err, errOutOfDate):
 		return "Run: whisper vault encrypt"
+	case errors.Is(err, errMismatch):
+		return "Don't trust the diff of these digests. Check who changed the files, then encrypt them again."
 	case errors.Is(err, agent.ErrProtocol):
 		return "Run: whisper agent stop"
 	case errors.Is(err, agent.ErrNotRunning):

@@ -70,8 +70,8 @@ whisper decrypt report.pdf.wsp --from @sender-id -o report.pdf
 | 1 | Any other error |
 | 2 | Wrong usage |
 | 3 | Not a recipient |
-| 4 | Corrupted, tampered with, or not signed by the `--from` key |
-| 5 | `vault status` found something out of date |
+| 4 | Corrupted, tampered with, not signed by the `--from` key, or `vault verify` found a mismatch |
+| 5 | `vault status` or `vault verify` found something out of date |
 
 stdout only has data, all the messages go to stderr. When you decrypt to stdout, check the exit code before you use the output, because a file that was cut short prints its first part before the error. With `-o` there is never a partial file.
 
@@ -93,6 +93,7 @@ Never ask the user to paste a passphrase or a private key into the conversation,
 whisper vault status              # what is out of date
 whisper vault encrypt             # encrypt what is new or changed
 whisper vault decrypt             # decrypt what you can read to the original paths
+whisper vault verify              # check that the digests match the encrypted files
 ```
 
 Before you write or edit a `whisper.json`, read [references/vault.md](references/vault.md).
