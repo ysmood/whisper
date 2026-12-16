@@ -333,6 +333,80 @@ func TestVaultEnvDigest(t *testing.T) {
 	g.Eq(g.status(), "a.env unchanged")
 }
 
+func TestVaultDataDigest(t *testing.T) {
+	g := setup(t)
+	g.config(`"files": {"s": ["@jack"]}`)
+	digest := func(file string) []string { return strings.Split(g.read("vault/s/"+file+".wsp.digest"), "\n") }
+
+	files := map[string]string{
+		"a.json": `{"pin": 1234, "user": "root"}`,
+		"a.toml": "pin = 1234\nuser = 'root'\n",
+		"a.yaml": "pin: 1234\nuser: root\n",
+	}
+
+	for file, content := range files {
+		g.write("s/"+file, content)
+	}
+
+	g.encrypt(false)
+
+	for file, content := range files {
+		old := digest(file)
+		g.Len(old, 4)
+		g.Eq(old[0], "pin="+saltedHash(g.opts.Salt, "pin=1234"))
+
+		// Only the value that changed is different.
+		g.write("s/"+file, strings.Replace(content, "root", "admin", 1))
+		g.encrypt(false)
+		g.Eq(digest(file)[0], old[0])
+		g.Neq(digest(file)[1], old[1])
+
+		// The format isn't a change of a value, but the file is encrypted again.
+		g.write("s/"+file, content+"\n")
+		g.Desc("%s", file).Has(g.status(), "s/"+file+" changed")
+		g.encrypt(false)
+		g.Eq(digest(file)[:2], old[:2])
+
+		g.write("s/"+file, "{")
+		g.encrypt(false)
+		g.Len(digest(file), 2)
+	}
+
+	// A large file only has the last line.
+	g.write("s/a.json", `["`+strings.Repeat("a", maxValuesSize)+`"]`)
+	g.encrypt(false)
+	g.Len(digest("a.json"), 2)
+	g.Has(g.status(), "s/a.json unchanged")
+}
+
+// The digests from v0.14.0 only have the last line for JSON, TOML, and YAML.
+func TestVaultUpdateDigest(t *testing.T) {
+	g := setup(t)
+	g.config(`"files": {"a.json": ["@jack"]}`)
+	g.write("a.json", `{"pin": 1234}`)
+	g.encrypt(false)
+
+	want := g.read("vault/a.json.wsp.digest")
+	encrypted := g.read("vault/a.json.wsp")
+	g.write("vault/a.json.wsp.digest", string(lastLine([]byte(want))))
+
+	// The status doesn't write anything.
+	g.Eq(g.status(), "a.json unchanged")
+	g.Neq(g.read("vault/a.json.wsp.digest"), want)
+
+	g.Eq(g.encrypt(false), []string{"unchanged a.json"})
+	g.Eq(g.read("vault/a.json.wsp.digest"), want)
+	g.Eq(g.read("vault/a.json.wsp"), encrypted)
+
+	// Without a salt the new hashes can be guessed.
+	g.remove("vault")
+	g.opts.Salt = nil
+	g.encrypt(false)
+	g.write("vault/a.json.wsp.digest", string(lastLine([]byte(g.read("vault/a.json.wsp.digest")))))
+	g.Eq(g.encrypt(false), []string{"unchanged a.json", "warning"})
+	g.Eq(g.encrypt(false), []string{"unchanged a.json"})
+}
+
 func TestVaultOwnFiles(t *testing.T) {
 	g := setup(t)
 	g.config(`"files": {".": ["@jack"]}, "exclude": ["keys", "whisper.json"], "lockFile": "my.lock"`)

@@ -495,6 +495,43 @@ func TestVault(t *testing.T) {
 	g.fail(1, "whisper migrate", "vault", "status")
 }
 
+func TestVaultVerify(t *testing.T) {
+	g := setup(t)
+	t.Setenv(envSalt, "salt")
+	g.write("whisper.json", `{"version": 2, "files": {"a.env": ["@jack"], "t.txt": ["@tim"]}}`)
+	g.write("a.env", "A=1\n")
+	g.write("t.txt", "t")
+	g.ok("vault", "encrypt")
+
+	code, out, errOut := g.run("vault", "verify")
+	g.Eq(code, 0)
+	g.Has(out, "skipped  t.txt  not a recipient")
+	g.Eq(errOut, "1 verified, 0 mismatched, 0 out of date, 1 for others.\n")
+	g.Has(g.ok("vault", "verify", "--json"), `"state": "verified"`)
+
+	digest := g.read("vault/a.env.wsp.digest")
+	g.write("vault/a.env.wsp.digest", "A=0000000000000000\n"+strings.SplitAfter(digest, "\n")[1])
+	code, out, errOut = g.run("vault", "verify")
+	g.Eq(code, 4)
+	g.Has(out, "mismatch  a.env")
+	g.Has(errOut, "Don't trust the diff")
+
+	g.write("vault/a.env.wsp.digest", digest)
+	g.write("whisper.json", `{"version": 2, "files": {"a.env": ["@jack", "@tim"], "t.txt": ["@tim"]}}`)
+	g.fail(5, "whisper vault encrypt", "vault", "verify")
+
+	g.write("whisper.json", `{"version": 2, "files": {"a.env": ["@jack"], "t.txt": ["@tim"]}}`)
+	g.ssh("p521")
+	g.fail(3, "0 verified", "vault", "verify", "--key", "home/.ssh/p521")
+
+	t.Setenv(envSalt, "")
+	g.fail(1, envSalt, "vault", "verify")
+	g.E(os.RemoveAll("vault"))
+	g.ok("vault", "encrypt")
+	_, _, errOut = g.run("vault", "verify")
+	g.Has(errOut, "anyone who can change the vault")
+}
+
 func TestVaultLock(t *testing.T) {
 	g := setup(t)
 	g.write("a.txt", "a")

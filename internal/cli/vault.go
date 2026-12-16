@@ -52,6 +52,22 @@ func (a *App) vaultCommand() *cli.Command {
 					"  unlisted   is encrypted, but the config doesn't cover it",
 			},
 			{
+				Name:   "verify",
+				Usage:  "Check that the digests match the encrypted files",
+				Flags:  []cli.Flag{config(), keyFlag(), jsonFlag()},
+				Action: a.vaultVerify,
+				Description: "Use it before you trust the diff of the digest files, such as in a pull request.\n" +
+					"It decrypts the files that you can read in memory, and doesn't use your local files.\n" +
+					"The exit code is 4 if a digest doesn't match.\n\n" +
+					"Without " + envSalt + " anyone can create a digest that matches. With it only the people who know it can.\n" +
+					"Even then it can't detect that a file and its digest were both replaced by the ones of an older version,\n" +
+					"or of another file with the same recipients.\n\n" +
+					"  mismatch   the file or its digest was changed without the other\n" +
+					"  outdated   the recipients changed, encrypt it again first\n" +
+					"  unlisted   the config doesn't cover it\n" +
+					"  skipped    it's for others, so you can't verify it",
+			},
+			{
 				Name:   "update-keys",
 				Usage:  "Fetch the keys of the members again, and update the lock file",
 				Flags:  []cli.Flag{config()},
@@ -196,6 +212,58 @@ func (a *App) vaultStatus(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	return nil
+}
+
+func (a *App) vaultVerify(ctx context.Context, cmd *cli.Command) error {
+	v, _, err := a.loadVault(ctx, cmd)
+	if err != nil {
+		return err
+	}
+
+	list, err := v.Verify()
+	if err != nil {
+		return err
+	}
+
+	count := map[vault.State]int{}
+	rows := [][]string{}
+
+	for _, s := range list {
+		count[s.State]++
+
+		if s.State != vault.StateVerified {
+			rows = append(rows, []string{string(s.State), s.Path, s.Reason})
+		}
+	}
+
+	if cmd.Bool("json") {
+		err = a.printJSON(list)
+	} else {
+		err = a.printTable(rows)
+	}
+	if err != nil {
+		return err
+	}
+
+	if os.Getenv(envSalt) == "" {
+		a.info("Warning: no salt is set, so anyone who can change the vault can also create a digest that matches.")
+	}
+
+	outdated := count[vault.StateOutdated] + count[vault.StateUnlisted]
+
+	a.info("%d verified, %d mismatched, %d out of date, %d for others.",
+		count[vault.StateVerified], count[vault.StateMismatch], outdated, count[vault.StateSkipped])
+
+	switch {
+	case count[vault.StateMismatch] > 0:
+		return errMismatch
+	case outdated > 0:
+		return errOutOfDate
+	case count[vault.StateVerified] == 0:
+		return whisper.ErrNotRecipient
+	default:
+		return nil
+	}
 }
 
 func (a *App) vaultUpdateKeys(ctx context.Context, cmd *cli.Command) error {

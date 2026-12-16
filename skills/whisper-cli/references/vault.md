@@ -66,6 +66,30 @@ The exit code is 5 if anything is out of date. Use `--json` to parse it. It need
 | `outdated` | The recipients changed, but the original file isn't here. Someone who has it must run `whisper vault encrypt`, or run `whisper vault decrypt` first |
 | `unlisted` | Encrypted, but the config doesn't cover it anymore |
 
+### `whisper vault verify`
+
+Checks that each `.digest` matches its `.wsp`. Run it before you rely on the diff of the digests, such as to review a pull request. It needs a private key, decrypts in memory, and doesn't use or change the local files. Use `--json` to parse the result. It was added in v0.15.0.
+
+| State | Meaning |
+| --- | --- |
+| `verified` | The digest matches |
+| `mismatch` | The file or its digest was changed without the other, or the file is corrupted. The exit code is 4. Don't trust the diff, and tell the user. Don't fix it by encrypting again before they know who changed it |
+| `outdated`, `unlisted` | It can't be verified, because the config doesn't have the same recipients. The exit code is 5 |
+| `skipped` | It's for others, so it wasn't verified. The exit code is still 0 if the other files are verified, or 3 if all of them are skipped |
+
+To review a change of the vault:
+
+```bash
+whisper vault verify                          # stop if it fails
+git diff main -- 'vault/*.digest'             # which values changed
+```
+
+Don't claim more than it proves:
+
+- Without `WHISPER_SALT` anyone can create a digest that matches.
+- It can't detect that a file and its digest were both replaced by an older version, or by another file with the same recipients.
+- Tell the user which files were `skipped`.
+
 ### `whisper vault update-keys`
 
 Fetches the remote keys again and rewrites the lock file. It fails if the config has no `lockFile`. Show the user the printed changes, because a new key means that someone else can read the secrets. Then run `whisper vault encrypt`.
@@ -76,7 +100,9 @@ Without `lockFile`, changes of the GitHub keys of a member are used by the next 
 
 ## Digest files
 
-Each `.wsp` has a `.digest` next to it. Commit both. For a `.env` file it mirrors the lines, and each value is replaced by a short hash, so `git diff` shows which values changed.
+Each `.wsp` has a `.digest` next to it. Commit both. For a `.env` file it mirrors the lines, and each value is replaced by a short hash. For `.json`, `.toml`, `.yaml`, and `.yml` files it has a line for each value, such as `users[0].token=<hash>`. So `git diff` shows which values changed. Files that are invalid or larger than 1 MiB, and other types, only have the hash of the whole file.
+
+The names of the keys are visible in the digest, only the values are hashed. If a file uses secrets as keys, such as `{"my-secret-token": "jack"}`, tell the user before you encrypt it.
 
 Short secrets can be guessed from their hashes. Set the env var `WHISPER_SALT` to a secret to prevent it. Everyone who encrypts needs the same value. If the digests have a salt and `WHISPER_SALT` isn't set, the commands stop with an error. Don't work around it by deleting the digests, ask the user for the salt to be set.
 

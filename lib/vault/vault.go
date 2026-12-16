@@ -275,16 +275,20 @@ func (v *Vault) Encrypt(prune bool) error {
 	}
 
 	warned := false
+	warnSalt := func() {
+		if len(v.opts.Salt) == 0 && !warned {
+			warned = true
+			v.emit(EventWarning, "", "no salt is set, short secrets can be guessed from their hashes in the digest files")
+		}
+	}
+
 	group := errgroup.Group{}
 	group.SetLimit(runtime.NumCPU())
 
 	for _, s := range list {
 		switch s.State {
 		case StateNew, StateChanged:
-			if len(v.opts.Salt) == 0 && !warned {
-				warned = true
-				v.emit(EventWarning, "", "no salt is set, short secrets can be guessed from their hashes in the digest files")
-			}
+			warnSalt()
 
 			group.Go(func() error {
 				f, err := os.Open(v.plainPath(s.Path))
@@ -304,6 +308,16 @@ func (v *Vault) Encrypt(prune bool) error {
 			})
 
 		case StateUnchanged:
+			// Update it without encrypting the file again, or all the values would look new in the diff of the next change.
+			if s.digest != nil {
+				warnSalt()
+
+				err := fileutil.WriteBytes(v.digestPath(s.Path), 0o644, s.digest)
+				if err != nil {
+					return errors.Join(fmt.Errorf("failed to update the digest: %w", err), group.Wait())
+				}
+			}
+
 			v.emit(EventUnchanged, s.Path, "")
 
 		case StateOutdated:
@@ -409,6 +423,15 @@ const (
 
 	// StateUnlisted means that the config doesn't cover the encrypted file anymore.
 	StateUnlisted State = "unlisted"
+
+	// StateVerified means that the digest matches the encrypted file. It's only from [Vault.Verify].
+	StateVerified State = "verified"
+
+	// StateMismatch means that the digest doesn't match the encrypted file. It's only from [Vault.Verify].
+	StateMismatch State = "mismatch"
+
+	// StateSkipped means that the file can't be verified because it's for others. It's only from [Vault.Verify].
+	StateSkipped State = "skipped"
 )
 
 // FileStatus is the state of a file.
@@ -420,6 +443,10 @@ type FileStatus struct {
 	Reason string `json:"reason,omitempty"`
 
 	recipients []whisper.PublicKey
+
+	// digest is the new content of the digest file if the file is unchanged, but its digest is from
+	// a version of whisper that writes the hashes of the values in another way.
+	digest []byte
 }
 
 // Status of all the files, sorted by their paths. It needs no private key.
@@ -507,13 +534,15 @@ func (v *Vault) fileStatus(file string, hasPlain, hasEncrypted bool, keys *keySt
 		return s, nil
 	}
 
-	same, err := v.checkDigest(file, s.recipients)
+	same, digest, err := v.checkDigest(file, s.recipients)
 	if err != nil {
 		return s, err
 	}
 
 	if same && s.Reason == "" {
 		s.State = StateUnchanged
+		s.digest = digest
+
 		return s, nil
 	}
 
@@ -542,12 +571,12 @@ func (v *Vault) checkHeader(file string, recipients []whisper.PublicKey) (string
 	}
 
 	if len(h.Recipients) != len(recipients) {
-		return "the recipients changed", nil
+		return reasonRecipients, nil
 	}
 
 	for _, key := range recipients {
 		if !h.IsRecipient(key) {
-			return "the recipients changed", nil
+			return reasonRecipients, nil
 		}
 	}
 
@@ -555,22 +584,23 @@ func (v *Vault) checkHeader(file string, recipients []whisper.PublicKey) (string
 }
 
 // checkDigest reports whether the file and its recipients are the same as when it was encrypted.
-func (v *Vault) checkDigest(file string, recipients []whisper.PublicKey) (bool, error) {
+// If they are, but the content of the digest file should be different, it also returns the new content.
+func (v *Vault) checkDigest(file string, recipients []whisper.PublicKey) (bool, []byte, error) {
 	previous, err := os.ReadFile(v.digestPath(file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return false, nil, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("failed to read the digest: %w", err)
+		return false, nil, fmt.Errorf("failed to read the digest: %w", err)
 	}
 
 	if isSalted(previous) && len(v.opts.Salt) == 0 {
-		return false, ErrSaltRequired
+		return false, nil, ErrSaltRequired
 	}
 
 	f, err := os.Open(v.plainPath(file))
 	if err != nil {
-		return false, fmt.Errorf("failed to open the file: %w", err)
+		return false, nil, fmt.Errorf("failed to open the file: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 
@@ -578,8 +608,17 @@ func (v *Vault) checkDigest(file string, recipients []whisper.PublicKey) (bool, 
 
 	_, err = io.Copy(digest, f)
 	if err != nil {
-		return false, fmt.Errorf("failed to read the file: %w", err)
+		return false, nil, fmt.Errorf("failed to read the file: %w", err)
 	}
 
-	return bytes.Equal(lastLine(previous), digest.line()), nil
+	// Only the last line decides, so that a new way to write the other lines doesn't cause encryption.
+	if !bytes.Equal(lastLine(previous), digest.line()) {
+		return false, nil, nil
+	}
+
+	if content := digest.file(); !bytes.Equal(previous, content) {
+		return true, content, nil
+	}
+
+	return true, nil, nil
 }

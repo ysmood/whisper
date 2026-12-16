@@ -28,21 +28,37 @@ const (
 // digester calculates the content of a digest file while a file is being read.
 //
 // The last line of the digest file decides whether the file needs to be encrypted again.
-// It covers the recipients and the content. For a dotenv file, the lines before it show which values changed.
+// It covers the recipients and the content. For a dotenv, JSON, TOML, or YAML file,
+// the lines before it show which values changed.
 type digester struct {
 	salt []byte
 	hash hash.Hash
 
-	// Only the content of a dotenv file is kept, it's small.
-	env *bytes.Buffer
+	// values returns the hashes of the values in the content. It's nil if the file type isn't supported.
+	values func(salt, content []byte) ([]byte, bool)
+
+	// The content is only kept for the values function, and only if it isn't larger than maxValuesSize.
+	content bytes.Buffer
+}
+
+// The limit of the content, and of the hashes of its values. Files that people edit are much smaller.
+const maxValuesSize = 1 << 20
+
+func valuesDigest(file string) func(salt, content []byte) ([]byte, bool) {
+	// Check it first, because ".env.json" is JSON.
+	if parse := dataParser(file); parse != nil {
+		return func(salt, content []byte) ([]byte, bool) { return dataValuesDigest(salt, content, parse) }
+	}
+
+	if isEnvFile(file) {
+		return envValuesDigest
+	}
+
+	return nil
 }
 
 func newDigester(salt []byte, file string, recipients []whisper.PublicKey) *digester {
-	d := &digester{salt: salt, hash: newHash(salt)}
-
-	if isEnvFile(file) {
-		d.env = &bytes.Buffer{}
-	}
+	d := &digester{salt: salt, hash: newHash(salt), values: valuesDigest(file)}
 
 	keys := [][]byte{}
 	for _, key := range recipients {
@@ -74,8 +90,12 @@ func newHash(salt []byte) hash.Hash {
 }
 
 func (d *digester) Write(p []byte) (int, error) {
-	if d.env != nil {
-		_, _ = d.env.Write(p)
+	if d.values != nil {
+		_, _ = d.content.Write(p)
+
+		if d.content.Len() > maxValuesSize {
+			d.values, d.content = nil, bytes.Buffer{}
+		}
 	}
 
 	return d.hash.Write(p)
@@ -93,11 +113,11 @@ func (d *digester) line() []byte {
 
 // file returns the content of the digest file.
 func (d *digester) file() []byte {
-	if d.env == nil {
+	if d.values == nil {
 		return d.line()
 	}
 
-	values, ok := envValuesDigest(d.salt, d.env.Bytes())
+	values, ok := d.values(d.salt, d.content.Bytes())
 	if !ok {
 		return d.line()
 	}

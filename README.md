@@ -119,9 +119,10 @@ A vault is a folder of encrypted files that you can commit to git. Create a `whi
 whisper vault encrypt    # encrypt what is new or changed into ./vault
 whisper vault decrypt    # decrypt what you can read to the original paths
 whisper vault status     # show what is out of date, for CI the exit code is 5
+whisper vault verify     # check that the digests match the encrypted files
 ```
 
-Add the original files to `.gitignore`, and commit the `vault` folder. `encrypt` and `status` need no private key.
+Add the original files to `.gitignore`, and commit the `vault` folder. `encrypt` and `status` need no private key, `decrypt` and `verify` do.
 
 All the options:
 
@@ -148,7 +149,7 @@ All the options:
 
 ### Digests and the salt
 
-Each encrypted file has a `.digest` file next to it. It's how whisper knows what changed without decrypting anything. For a `.env` file it also has a short hash of each value, so a diff shows which lines changed:
+Each encrypted file has a `.digest` file next to it. It's how whisper knows what changed without decrypting anything. For a `.env`, JSON, TOML, or YAML file it also has a short hash of each value, so a diff shows which values changed:
 
 ```txt
 DB_PASS=0cab3f4dfc77717f
@@ -156,11 +157,26 @@ PORT=10257252913febcf
 # digest: hmac-sha256:76d12f389c9c8018972ed2d71e213216dbb733267b012c07abebeefb961074fd
 ```
 
+In JSON, TOML, and YAML files, each value has a line with its path, such as `db.password=0cab3f4dfc77717f` or `users[0].token=10257252913febcf`.
+
+**The names of the keys are visible**, only the values are hashed. Don't use a secret as a key, such as `{"my-secret-token": "jack"}`.
+
 Short secrets can be guessed from their hashes. To prevent it, set the env var `WHISPER_SALT` to a secret value that everyone who encrypts uses:
 
 ```bash
 WHISPER_SALT=my-secret-salt whisper vault encrypt
 ```
+
+A digest is a separate file, so someone could change a secret without changing its digest, or the other way around. Before you trust the diff of the digests, such as in a pull request, run:
+
+```bash
+whisper vault verify
+```
+
+It decrypts the files that you can read in memory, and the exit code is 4 if a digest doesn't match.
+
+- With a salt, a digest that matches was created by someone who knows the salt. Without one, anyone can create it.
+- It can't detect that a file and its digest were both replaced by the ones of an older version, or of another file with the same recipients. The diff shows that they changed.
 
 ### Lock file
 
@@ -187,8 +203,8 @@ To review key changes first, set `lockFile` in the config. The keys are then rec
 | 1 | Any other error |
 | 2 | Wrong usage |
 | 3 | You aren't a recipient |
-| 4 | The file is corrupted, was tampered with, or isn't signed by the `--from` key |
-| 5 | `vault status` found something out of date |
+| 4 | The file is corrupted, was tampered with, or isn't signed by the `--from` key, or `vault verify` found a digest that doesn't match |
+| 5 | `vault status` or `vault verify` found something out of date |
 
 When you decrypt a large file to stdout, the first part can be printed before whisper finds out that the file was cut short. Check the exit code, or use `-o`, which never leaves a partial file.
 
