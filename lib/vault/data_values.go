@@ -14,8 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/goccy/go-yaml"
+	"github.com/goccy/go-yaml/lexer"
+	"github.com/goccy/go-yaml/parser"
+	"github.com/goccy/go-yaml/token"
 	"github.com/pelletier/go-toml/v2"
-	"go.yaml.in/yaml/v3"
 )
 
 // dataParser returns the function to parse the file based on its extension, or nil if it's not supported.
@@ -59,23 +62,19 @@ func parseTOML(content []byte) (any, error) {
 	return v, err
 }
 
-// parseYAML returns a list if there is more than one document in the content.
+// parseYAML returns a list if there is more than one document in the content. Empty documents are ignored.
 func parseYAML(content []byte) (any, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(content))
 	docs := []any{}
 
-	for {
-		var v any
-
-		err := decoder.Decode(&v)
-		if errors.Is(err, io.EOF) {
-			break
-		}
+	for _, part := range splitYAML(string(content)) {
+		v, err := parseYAMLDocument(part)
 		if err != nil {
 			return nil, err
 		}
 
-		docs = append(docs, v)
+		if v != nil {
+			docs = append(docs, v)
+		}
 	}
 
 	if len(docs) == 1 {
@@ -83,6 +82,114 @@ func parseYAML(content []byte) (any, error) {
 	}
 
 	return docs, nil
+}
+
+func parseYAMLDocument(content string) (any, error) {
+	tokens := lexer.Tokenize(content)
+	if isYAMLTooDeep(tokens) {
+		return nil, errors.New("the content is nested too deeply")
+	}
+
+	file, err := parser.Parse(tokens, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(file.Docs) > 1 {
+		return nil, errors.New("unexpected document")
+	}
+
+	var v any
+
+	if len(file.Docs) == 1 && file.Docs[0].Body != nil {
+		err = yaml.NodeToValue(file.Docs[0].Body, &v)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if v == nil && !isEmptyYAML(content) {
+		return nil, errors.New("unexpected content")
+	}
+
+	return v, nil
+}
+
+const maxYAMLDepth = 1000
+
+// isYAMLTooDeep protects the parser, its time is quadratic to the depth.
+// It ignores the depth by indentation, because that is limited by the size of the content.
+func isYAMLTooDeep(tokens token.Tokens) bool {
+	flow, entries, line := 0, 0, 0
+
+	for _, t := range tokens {
+		switch t.Type {
+		case token.SequenceStartType, token.MappingStartType:
+			flow++
+		case token.SequenceEndType, token.MappingEndType:
+			flow--
+		case token.SequenceEntryType:
+			// Such as "- - - a".
+			if t.Position.Line != line {
+				entries, line = 0, t.Position.Line
+			}
+
+			entries++
+		default:
+		}
+
+		if flow+entries > maxYAMLDepth {
+			return true
+		}
+	}
+
+	return false
+}
+
+// splitYAML into documents. The parser ignores everything after an empty document without an error,
+// so the changes of the values there would be hidden. A marker is always at the start of a line,
+// and it can't be a part of a value.
+func splitYAML(content string) []string {
+	docs := []string{}
+	start, offset := 0, 0
+
+	for line := range strings.Lines(content) {
+		next := offset + len(line)
+
+		switch {
+		case isYAMLMarker(line, "..."):
+			docs = append(docs, content[start:offset])
+			start = next
+		case isYAMLMarker(line, "---"):
+			docs = append(docs, content[start:offset])
+			start = offset
+		}
+
+		offset = next
+	}
+
+	return append(docs, content[start:])
+}
+
+func isYAMLMarker(line, marker string) bool {
+	rest, ok := strings.CutPrefix(line, marker)
+	return ok && (rest == "" || strings.ContainsAny(rest[:1], " \t\r\n"))
+}
+
+// isEmptyYAML reports whether the document only has comments.
+func isEmptyYAML(content string) bool {
+	for line := range strings.Lines(content) {
+		if isYAMLMarker(line, "---") {
+			line = line[len("---"):]
+		}
+
+		line = strings.TrimSpace(line)
+		if line != "" && line[0] != '#' {
+			return false
+		}
+	}
+
+	return true
 }
 
 // dataValuesDigest returns a line for each value in the JSON, TOML, or YAML content, such as "db.ports[0]=<hash>",
@@ -94,11 +201,12 @@ func parseYAML(content []byte) (any, error) {
 func dataValuesDigest(salt, content []byte, parse func([]byte) (any, error)) ([]byte, bool) {
 	v, err := parse(bytes.TrimPrefix(content, []byte("\xef\xbb\xbf")))
 	if err != nil {
+		// Don't return the error, it can have a part of the content.
 		return nil, false
 	}
 
 	switch v.(type) {
-	case map[string]any, map[any]any, []any:
+	case map[string]any, []any:
 	default:
 		return nil, false
 	}
@@ -127,16 +235,7 @@ func (w *dataWriter) write(path string, value any) bool {
 
 	switch v := value.(type) {
 	case map[string]any:
-		return w.writeMap(path, v, len(v))
-
-	case map[any]any:
-		// The keys of YAML can be other types, such as numbers.
-		object := map[string]any{}
-		for key, item := range v {
-			object[fmt.Sprint(key)] = item
-		}
-
-		return w.writeMap(path, object, len(v))
+		return w.writeMap(path, v)
 
 	case []any:
 		if len(v) == 0 {
@@ -167,13 +266,8 @@ func (w *dataWriter) write(path string, value any) bool {
 	return true
 }
 
-func (w *dataWriter) writeMap(path string, object map[string]any, size int) bool {
-	// Different keys have the same text, such as 1 and "1", so the paths would be ambiguous.
-	if len(object) != size {
-		return false
-	}
-
-	if size == 0 {
+func (w *dataWriter) writeMap(path string, object map[string]any) bool {
+	if len(object) == 0 {
 		w.writeLine(path, "{}")
 	}
 

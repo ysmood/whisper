@@ -109,8 +109,19 @@ prod:
 `, `"root`, "\"line 1\nline 2\n", `"x`),
 		"5432=\"x\nbase.user=\"root\nprod.key=\"line 1\nline 2\n\nprod.user=\"root")
 
-	// Many documents.
-	g.Eq(dataDigest(g, "a.yaml", "a: 1\n---\na: 2\n", "1", "2"), "[0].a=1\n[1].a=2")
+	// Many documents. The ones after an empty document aren't lost.
+	for _, s := range []string{
+		"a: 1\n---\na: 2\n",
+		"---\n---\na: 1\n---\n# comment\n---\n\n--- # comment\na: 2\n",
+		"---\na: 1\n...\n---\n...\n---\na: 2\n...\n",
+		"--- {a: 1}\r\n---\r\n---\r\na: 2\r\n",
+	} {
+		g.Eq(dataDigest(g, "a.yaml", s, "1", "2"), "[0].a=1\n[1].a=2")
+	}
+
+	g.Eq(dataDigest(g, "a.yaml", "---\n---\na: 1\n", "1"), "a=1")
+	g.Eq(dataDigest(g, "a.yaml", "a: |\n  ---\n  ...\nb: ---x\n", "\"---\n...\n", `"---x`), "a=\"---\n...\n\nb=\"---x")
+	g.Eq(dataDigest(g, "a.yaml", "# comment\n"), "")
 
 	// The time doesn't depend on the time zone of the machine.
 	old := time.Local
@@ -149,6 +160,9 @@ func TestDataValuesDigestInvalid(t *testing.T) {
 		{"a.yaml", "just a secret"},
 		{"a.yaml", "1: a\n\"1\": b"},
 		{"a.yaml", "? {a: 1}\n: b"},
+		{"a.yaml", "a: 1\n---\n...secret"},
+		{"a.yaml", "a: 1\na: 2"},
+		{"a.yaml", "a: *missing"},
 	} {
 		_, ok := dataValuesDigest(dataSalt, []byte(c[1]), dataParser(c[0]))
 		g.Desc("%s", c[1]).False(ok)
@@ -177,6 +191,9 @@ func TestDataValuesDigestInvalid(t *testing.T) {
 		"b.json": "[" + many + "]",
 		"a.toml": strings.Repeat("a.", 100000) + "a=1",
 		"a.yaml": strings.Repeat("[", 9000) + strings.Repeat("]", 9000),
+		// Without the limit of the depth it takes minutes to parse them.
+		"b.yaml": strings.Repeat("[", maxValuesSize),
+		"c.yaml": strings.Repeat("- ", maxValuesSize/2),
 	} {
 		_, ok := dataValuesDigest(dataSalt, []byte(content), dataParser(file))
 		g.Desc("%s", file).False(ok)
@@ -185,7 +202,7 @@ func TestDataValuesDigestInvalid(t *testing.T) {
 
 func FuzzDataValuesDigest(f *testing.F) {
 	for _, s := range []string{
-		`{"a": [1, "x", {"b": null}]}`, "a = 1\n[b]\nc = 2026-01-02\n", "a: &x {b: 1}\nc: *x\n---\n- 1\n", "1: a\n? b\n",
+		`{"a": [1, "x", {"b": null}]}`, "a = 1\n[b]\nc = 2026-01-02\n", "a: &x {b: 1}\nc: *x\n---\n- 1\n", "1: a\n? b\n", "---\n---\na: |\n  b\n...\nc: 'd'\n",
 	} {
 		f.Add([]byte(s))
 	}
