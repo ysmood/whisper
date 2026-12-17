@@ -1,6 +1,6 @@
 # Whisper file format 11
 
-Status: draft for review.
+Status: stable, and reviewed by the maintainer.
 
 The formats up to 10 are from whisper v0.13 and older, and have a different structure. Format 11 is used since v0.14.
 
@@ -230,10 +230,6 @@ Every chunk after the first adds 16 bytes. Signing adds 13 bytes, the label, and
 - **A signature per chunk:** one signature at the end is smaller, but a streaming reader would release data before checking it. The cost is one signature operation per 64 KiB, which is slow for large files signed with RSA.
 - **A separate header MAC:** it detects a changed header before any data is processed. It also stops a sender from crafting one file that decrypts to different data for different recipients.
 - **AES-GCM with counter nonces:** this is safe because every file has a new key, so a nonce is never used twice with the same key.
-- **Using SSH keys for both signing and encryption:** this is the point of whisper, but it isn't what SSH keys were designed for. Every use has its own `whisper/v11/...` prefix, so a value made for one purpose can't be used for another.
-
-## Questions for the cryptography review
-
-1. Is it safe to use one Ed25519, ECDSA, or RSA key for both the signing and the wrapping above, next to its normal use in SSH?
-2. Is the Ed25519 to X25519 conversion safe with the full Ed25519 key in the HPKE `info`?
-3. Is the signed message missing anything that a reader would assume is covered?
+- **Using SSH keys for both signing and encryption:** this is the point of whisper, but it isn't what SSH keys were designed for. Every use has its own `whisper/v11/...` prefix, so a value made for one purpose can't be used for another. The review found this safe for Ed25519, ECDSA, and RSA keys, next to their normal use in SSH.
+- **The full Ed25519 key in the HPKE `info`:** it's public, and it ties the wrapped key to one exact SSH key. The review found the conversion to X25519 safe with it.
+- **What the signed message covers:** the header with its recipients, the position of the chunk, whether it's the last one, and its data. No essential field is missing for the [guarantees](#guarantees) above. The file name and the freshness are left out on purpose.
