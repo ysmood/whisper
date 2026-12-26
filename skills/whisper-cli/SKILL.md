@@ -96,7 +96,7 @@ whisper vault decrypt             # decrypt what you can read to the original pa
 whisper vault verify              # check that the digests match the encrypted files
 ```
 
-Before you write or edit a `whisper.json`, read [references/vault.md](references/vault.md).
+Before you write or edit a `whisper.json`, read the vault reference. It's in [references/vault.md](references/vault.md), or at the end of this document if `whisper skill` printed it.
 
 ## Files from v0.13 or older
 

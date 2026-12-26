@@ -357,6 +357,19 @@ func TestUsage(t *testing.T) {
 	}
 }
 
+func TestSkill(t *testing.T) {
+	g := setup(t)
+
+	out := g.ok("skill")
+	g.True(strings.HasPrefix(out, "---"))
+	g.Has(out, "name: whisper-cli")
+	g.Has(out, "# whisper CLI")
+	g.Has(out, "# Vault reference")
+
+	g.Has(g.ok("--help"), "skill")
+	g.fail(2, "unexpected argument", "skill", "x")
+}
+
 func TestKey(t *testing.T) {
 	g := setup(t)
 

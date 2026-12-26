@@ -16,6 +16,7 @@ import (
 	"github.com/urfave/cli/v3"
 	"github.com/ysmood/whisper/internal/fileutil"
 	"github.com/ysmood/whisper/internal/version"
+	"github.com/ysmood/whisper/skills"
 	"golang.org/x/term"
 )
 
@@ -124,6 +125,7 @@ func (a *App) command() *cli.Command {
 			a.keyCommand(),
 			a.agentCommand(),
 			a.migrateCommand(),
+			a.skillCommand(),
 			{
 				Name:  "version",
 				Usage: "Print the version",
@@ -138,6 +140,26 @@ func (a *App) command() *cli.Command {
 	configure(root)
 
 	return root
+}
+
+func (a *App) skillCommand() *cli.Command {
+	return &cli.Command{
+		Name:  "skill",
+		Usage: "Print the skill that teaches an AI agent to use whisper",
+		Description: "The output is a SKILL.md for this version of whisper, see https://agentskills.io .\n" +
+			"An AI agent can read it directly, or you can install it, such as for Claude Code:\n\n" +
+			"  mkdir -p ~/.claude/skills/whisper-cli\n" +
+			"  whisper skill > ~/.claude/skills/whisper-cli/SKILL.md",
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			if _, err := args(cmd, 0, 0); err != nil {
+				return err
+			}
+
+			_, err := io.WriteString(a.Stdout, skills.WhisperCLI())
+
+			return err
+		},
+	}
 }
 
 // configure the settings that aren't inherited by the subcommands.

@@ -21,11 +21,11 @@ go install github.com/ysmood/whisper@latest
 
 Run `whisper completion --help` to enable the shell completion.
 
-If you use an AI coding agent, install the [whisper-cli](skills/whisper-cli/SKILL.md) skill, which follows the [Agent Skills](https://agentskills.io) format. For example, for [Claude Code](https://claude.com/claude-code):
+If you use an AI coding agent, `whisper skill` prints the [whisper-cli](skills/whisper-cli/SKILL.md) skill, which follows the [Agent Skills](https://agentskills.io) format. Tell the agent to run it, or install it. For example, for [Claude Code](https://claude.com/claude-code):
 
 ```bash
-git clone --depth 1 https://github.com/ysmood/whisper.git /tmp/whisper
-cp -r /tmp/whisper/skills/whisper-cli ~/.claude/skills/
+mkdir -p ~/.claude/skills/whisper-cli
+whisper skill > ~/.claude/skills/whisper-cli/SKILL.md
 ```
 
 ## Encrypt and decrypt
