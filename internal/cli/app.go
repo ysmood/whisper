@@ -19,6 +19,8 @@ import (
 	"golang.org/x/term"
 )
 
+const repoURL = "https://github.com/ysmood/whisper"
+
 // The environment variables.
 const (
 	envKeyPath    = "WHISPER_KEY_PATH"
@@ -112,7 +114,8 @@ func (a *App) command() *cli.Command {
 			"  whisper encrypt secret.txt --to @jack --to @tim   # writes secret.txt.wsp\n" +
 			"  whisper decrypt secret.txt.wsp                    # prints to stdout\n" +
 			"  whisper decrypt secret.txt.wsp -o secret.txt      # writes a file\n" +
-			"  whisper vault encrypt                             # encrypts the files in whisper.json",
+			"  whisper vault encrypt                             # encrypts the files in whisper.json\n\n" +
+			"Docs and issues: " + repoURL,
 		Commands: []*cli.Command{
 			a.encryptCommand(),
 			a.decryptCommand(),

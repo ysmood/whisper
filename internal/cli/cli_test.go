@@ -331,6 +331,7 @@ func TestUsage(t *testing.T) {
 	g.Has(g.ok(), "Team secrets")
 	g.Eq(g.ok(), g.ok("--help"))
 	g.Has(g.ok("--help"), "vault")
+	g.Has(g.ok("--help"), "https://github.com/ysmood/whisper")
 	g.Has(g.ok("vault"), "update-keys")
 	g.Has(g.ok("encrypt", "--help"), "--to")
 
